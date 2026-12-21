@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kalkulator Spektroskopu Star'Ex / Lab'Ex</title>
+  <meta name="description" content="Interaktywny kalkulator spektroskopu z siatką dyfrakcyjną (Sol'Ex, Star'Ex, Lab'Ex). Liczy kąty siatki z równania siatki, dyspersję, obraz szczeliny z powiększeniem anamorficznym, próbkowanie matrycy, limit dyfrakcyjny i FWHM, a także symuluje widma referencyjne i plan skanowania. Ciemny interfejs z suwakami i wykresem widma.">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #090d16;
+      color: #e2e8f0;
+    }
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 9999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+      transition: transform 0.12s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    input[type="range"]::-moz-range-thumb {
+      width: 16px;
+      height: 16px;
+      border-radius: 9999px;
+      background: #38bdf8;
+      border: 2px solid #0f172a;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+    }
+    .preset-btn.active {
+      background-color: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
+    .source-btn.active {
+      background-color: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(2, 132, 199, 0.35);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-[#090d16] text-slate-200 selection:bg-sky-500/30">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800/80 bg-slate-950/70 backdrop-blur-md sticky top-0 z-20">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-sky-400 shadow-[0_0_10px_#38bdf8]"></span>
+          Kalkulator Spektroskopu Star'Ex / Lab'Ex
+        </h1>
+        <p class="text-[11px] sm:text-xs text-slate-400">
+          Interaktywny symulator rozdzielczości, próbkowania matrycy, skanowania i widm referencyjnych
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btnResetDefaults" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
+          Przywróć mój zestaw (Sol'Ex 2400 / 10 µm / 80–125 mm)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1600px] mx-auto px-3 sm:px-5 py-3">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+
+      <!-- Left Column: Controls -->
+      <section class="lg:col-span-4 space-y-3">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-3">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Parametry optyczne</h2>
+
+          <!-- Grating density -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="gratingRange" class="text-xs font-medium text-slate-200">Gęstość siatki <span class="text-slate-400 font-normal">g</span></label>
+              <span class="font-mono-tech text-xs font-semibold text-sky-300"><span id="gratingVal">2400</span> rys/mm</span>
+            </div>
+            <input id="gratingRange" type="range" min="150" max="3600" step="50" value="2400" class="w-full" />
+            <div class="flex flex-wrap gap-1 pt-0.5" id="gratingPresets">
+              <button data-val="300" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">300</button>
+              <button data-val="600" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">600</button>
+              <button data-val="1200" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">1200</button>
+              <button data-val="1800" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">1800</button>
+              <button data-val="2400" class="preset-btn active text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">2400</button>
+            </div>
+          </div>
+
+          <!-- Slit width -->
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label for="slitRange" class="text-xs font-medium text-slate-200">Szerokość szczeliny <span class="text-slate-400 font-normal">w</span></label>
+              <span class="font-mono-tech text-xs font-semibold text-sky-300"><span id="slitVal">10</span> µm</span>
+            </div>
+            <input id="slitRange" type="range" min="5" max="150" step="1" value="10" class="w-full" />
+            <div class="flex flex-wrap gap-1 pt-0.5" id="slitPresets">
+              <button data-val="10" class="preset-btn active text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">10 µm</button>
+              <button data-val="25" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">25 µm</button>
+              <button data-val="50" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">50 µm</button>
+              <button data-val="100" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">100 µm</button>
+            </div>
+          </div>
+
+          <!-- Focal lengths -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800/80">
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="fCollInput" class="text-[11px] font-medium text-slate-300">Kolimator f<sub>coll</sub></label>
+                <span class="font-mono-tech text-[11px] text-sky-300"><span id="fCollVal">80</span> mm</span>
+              </div>
+              <input id="fCollInput" type="number" min="20" max="500" step="1" value="80" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white focus:outline-none focus:border-sky-500" />
+              <div class="flex gap-1" id="fCollPresets">
+                <button data-val="80" class="preset-btn active flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">80</button>
+                <button data-val="130" class="preset-btn flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">130</button>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex items-center justify-between">
+                <label for="fCamInput" class="text-[11px] font-medium text-slate-300">Obiektyw kamery f<sub>cam</sub></label>
+                <span class="font-mono-tech text-[11px] text-sky-300"><span id="fCamVal">125</span> mm</span>
+              </div>
+              <input id="fCamInput" type="number" min="20" max="500" step="1" value="125" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white focus:outline-none focus:border-sky-500" />
+              <div class="flex gap-1" id="fCamPresets">
+                <button data-val="80" class="preset-btn flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">80</button>
+                <button data-val="125" class="preset-btn active flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">125</button>
+                <button data-val="130" class="preset-btn flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">130</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Camera / Sensor -->
+          <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+            <label for="cameraSelect" class="text-xs font-medium text-slate-200 block">Kamera / Matryca</label>
+            <select id="cameraSelect" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+              <option value="neptune" selected>Player One Neptune-M (IMX178: 3096 px, 2.4 µm)</option>
+              <option value="custom">Własna konfiguracja matrycy</option>
+            </select>
+            <div id="customSensorFields" class="grid grid-cols-2 gap-2 pt-0.5 hidden">
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-0.5">Szerokość [px]</label>
+                <input id="sensorPx" type="number" min="100" max="20000" step="1" value="3096" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-0.5">Piksel [µm]</label>
+                <input id="pixelSize" type="number" min="0.5" max="25" step="0.1" value="2.4" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Order & grating geometry -->
+          <div class="space-y-2 pt-2 border-t border-slate-800/80">
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label class="text-[11px] font-medium text-slate-300 block">Rząd dyfrakcji m</label>
+                <div class="flex gap-1" id="orderPresets">
+                  <button data-val="1" class="preset-btn active flex-1 text-[11px] py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition font-mono-tech">m = 1</button>
+                  <button data-val="2" class="preset-btn flex-1 text-[11px] py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition font-mono-tech">m = 2</button>
+                </div>
+              </div>
+              <div class="space-y-1">
+                <label for="devInput" class="text-[11px] font-medium text-slate-300 block">Kąt między ramionami D [°]</label>
+                <input id="devInput" type="number" min="0" max="120" step="0.5" value="34" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white focus:outline-none focus:border-sky-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <label for="beamInput" class="text-[11px] font-medium text-slate-300 block">Średnica wiązki [mm]</label>
+                <input id="beamInput" type="number" min="1" max="100" step="0.5" value="16" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white focus:outline-none focus:border-sky-500" />
+              </div>
+              <div class="space-y-1">
+                <label for="gratingWInput" class="text-[11px] font-medium text-slate-300 block">Szerokość siatki [mm]</label>
+                <input id="gratingWInput" type="number" min="5" max="200" step="1" value="25" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white focus:outline-none focus:border-sky-500" />
+              </div>
+            </div>
+            <div>
+              <label class="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer select-none">
+                <input id="swapArms" type="checkbox" class="accent-sky-500" />
+                Zamień ramiona (β &gt; α)
+              </label>
+            </div>
+            <div id="geomReadout" class="rounded-lg bg-slate-950/70 border border-slate-800 px-2.5 py-1.5 font-mono-tech text-[11px] text-slate-300 leading-relaxed"></div>
+            <p class="text-[10px] text-slate-500 leading-snug">
+              Kąty α (padania) i β (dyfrakcji) wynikają z równania siatki sinα + sinβ = m·g·λ<sub>c</sub> przy stałym kącie D = α − β między kolimatorem a kamerą (Sol'Ex ≈ 34°). Obracanie siatki zmienia λ<sub>c</sub>, a nie D.
+              Średnica wiązki ≈ f<sub>coll</sub> / przysłona teleskopu (np. 80 / 5 = 16 mm); oświetlona długość siatki to wiązka / cosα, ale nie więcej niż szerokość siatki (sprawdź wymiar swojej siatki).
+            </p>
+          </div>
+
+          <!-- Aberration factor -->
+          <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+            <div class="flex items-center justify-between">
+              <label for="aberrationRange" class="text-xs font-medium text-slate-200">Mnożnik aberracji</label>
+              <span class="font-mono-tech text-xs font-semibold text-amber-300"><span id="aberrationVal">1.0</span>×</span>
+            </div>
+            <input id="aberrationRange" type="range" min="1.0" max="3.5" step="0.1" value="1.0" class="w-full" />
+            <div class="flex gap-1" id="aberrationPresets">
+              <button data-val="1.0" class="preset-btn active flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">1.0× (teoria)</button>
+              <button data-val="1.5" class="preset-btn flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">1.5× (dobre)</button>
+              <button data-val="2.0" class="preset-btn flex-1 text-[11px] py-0.5 rounded border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">2.0× (soczewki)</button>
+            </div>
+          </div>
+
+          <!-- Scanning Range -->
+          <div class="space-y-1.5 pt-2 border-t border-slate-800/80">
+            <h3 class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Skanowanie pełnego widma</h3>
+            <div class="grid grid-cols-3 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">λ<sub>min</sub> [nm]</label>
+                <input id="lambdaMin" type="number" min="200" max="1100" step="10" value="400" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">λ<sub>max</sub> [nm]</label>
+                <input id="lambdaMax" type="number" min="250" max="1200" step="10" value="800" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400 block mb-0.5">Overlap [%]</label>
+                <input id="overlapInput" type="number" min="0" max="80" step="5" value="20" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Results & Visualizations -->
+      <section class="lg:col-span-8 space-y-3.5">
+
+        <!-- Order warning -->
+        <div id="orderWarn" class="hidden rounded-2xl px-4 py-2.5 border border-rose-500/50 bg-rose-950/40 text-xs text-rose-100"></div>
+
+        <!-- Diagnostics Banner -->
+        <div id="diagBanner" class="rounded-2xl px-4 py-2.5 border transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-2">
+              <span id="diagBadge" class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full"></span>
+              <span class="text-xs font-mono-tech text-slate-400">Obraz szczeliny: <strong id="diagSlitPx" class="text-white"></strong> px</span>
+            </div>
+            <p id="diagText" class="text-xs text-slate-200"></p>
+          </div>
+          <div class="text-left sm:text-right shrink-0">
+            <div class="text-[10px] uppercase tracking-wider text-slate-400">Realne FWHM</div>
+            <div id="diagFwhmReal" class="font-mono-tech text-xl font-bold text-white"></div>
+          </div>
+        </div>
+
+        <!-- KPI Metrics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">Dyspersja odwrotna</div>
+            <div class="font-mono-tech text-base sm:text-lg font-bold text-white mt-0.5"><span id="kpiDispMm">0.00</span> <span class="text-[10px] font-normal text-slate-400">nm/mm</span></div>
+            <div class="font-mono-tech text-[11px] text-sky-400"><span id="kpiDispPx">0.0000</span> nm/px</div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">Szerokość 1 ujęcia</div>
+            <div class="font-mono-tech text-base sm:text-lg font-bold text-white mt-0.5"><span id="kpiFrameNm">0.0</span> <span class="text-[10px] font-normal text-slate-400">nm</span></div>
+            <div class="font-mono-tech text-[11px] text-slate-400">Klatki (<span id="kpiOverlapLbl">20</span>%): <strong id="kpiFramesCount" class="text-emerald-400">0</strong></div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">Obraz szczeliny w' <span class="text-slate-500">(×<span id="kpiAnam">1.00</span> anamorf.)</span></div>
+            <div class="font-mono-tech text-base sm:text-lg font-bold text-white mt-0.5"><span id="kpiSlitUm">0.0</span> <span class="text-[10px] font-normal text-slate-400">µm</span></div>
+            <div class="font-mono-tech text-[11px] text-amber-300"><span id="kpiSlitPx">0.0</span> px (Δλ <span id="kpiDeltaSlit">0.000</span> nm)</div>
+          </div>
+
+          <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">FWHM geom. / real.</div>
+            <div class="font-mono-tech text-base sm:text-lg font-bold text-white mt-0.5"><span id="kpiFwhmGeom">0.000</span> <span class="text-[10px] font-normal text-slate-400">nm</span></div>
+            <div class="font-mono-tech text-[11px] text-violet-300">Z aberracją: <span id="kpiFwhmReal">0.000</span> nm</div>
+            <div class="font-mono-tech text-[10px] text-slate-500">Limit dyfr.: <span id="kpiDiff">0.000</span> nm · R=<span id="kpiR">0</span></div>
+          </div>
+        </div>
+
+        <!-- Live Reference Spectrum Simulator -->
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
+            <div>
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Symulator widma na żywo</h2>
+              <p class="text-[11px] text-slate-400">Konwolucja Gaussa dla aktualnego <strong>realnego FWHM</strong> z podglądem szerokości jednego ujęcia na matrycy</p>
+            </div>
+            <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800 shrink-0" id="viewModeToggle">
+              <button data-mode="full" class="preset-btn active text-[11px] px-2.5 py-0.5 rounded-md transition">Pełne widmo</button>
+              <button data-mode="frame" class="preset-btn text-[11px] px-2.5 py-0.5 rounded-md transition">Zoom: 1 ujęcie</button>
+            </div>
+          </div>
+
+          <!-- Source Selector Buttons -->
+          <div class="flex flex-wrap gap-1.5" id="sourceSelector">
+            <button data-src="na" class="source-btn active text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Na D (dublet)</button>
+            <button data-src="hg" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Hg żółty (dublet)</button>
+            <button data-src="halpha" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">H-α + [N II]</button>
+            <button data-src="oiii" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">[O III] + H-β</button>
+            <button data-src="cfl" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Świetlówka CFL</button>
+            <button data-src="neon" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Lampa neonowa (Ne)</button>
+            <button data-src="sun" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Słońce (Fraunhofer)</button>
+            <button data-src="led" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Biała LED 5000K</button>
+            <button data-src="uvc" class="source-btn text-[11px] px-2.5 py-1 rounded-lg border border-violet-500/40 bg-violet-950/50 text-violet-200 hover:bg-violet-900/60 transition">Żarówka UVC (Hg)</button>
+          </div>
+
+          <!-- UVC Info Note (visible only when UVC selected) -->
+          <div id="uvcNote" class="hidden rounded-xl border border-violet-500/40 bg-violet-950/40 px-3 py-2 text-[11px] text-violet-100 flex items-start gap-2">
+            <svg class="w-4 h-4 text-violet-300 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <div>
+              <strong class="text-violet-200">Uwaga optyczna (pasmo UVC):</strong> Pomiar najsilniejszej linii rtęci <strong>253,65 nm</strong> wymaga <strong>optyki kwarcowej (fused silica) lub luster</strong> zamiast standardowych soczewek achromatycznych ze szkła optycznego, które niemal całkowicie pochłaniają promieniowanie poniżej ~350 nm.
+            </div>
+          </div>
+
+          <!-- Canvas Plot (Taller for better vertical visibility) -->
+          <div class="relative w-full h-80 sm:h-96 lg:h-[430px] bg-slate-950/80 border border-slate-800/80 rounded-xl overflow-hidden">
+            <canvas id="lsfCanvas" class="w-full h-full block"></canvas>
+          </div>
+
+          <!-- Plot range -->
+          <div class="flex flex-wrap items-end gap-2 text-xs">
+            <div class="w-24">
+              <label for="viewMinInput" class="text-[10px] text-slate-400 block mb-0.5">Wykres od [nm]</label>
+              <input id="viewMinInput" type="number" min="150" max="2000" step="10" value="250" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="w-24">
+              <label for="viewMaxInput" class="text-[10px] text-slate-400 block mb-0.5">Wykres do [nm]</label>
+              <input id="viewMaxInput" type="number" min="150" max="2000" step="10" value="1200" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2 py-1 text-xs font-mono-tech text-white focus:outline-none focus:border-sky-500" />
+            </div>
+            <div class="flex flex-wrap gap-1" id="viewPresets">
+              <button data-range="250-1200" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">250–1200</button>
+              <button data-range="250-400" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">UV 250–400</button>
+              <button data-range="380-750" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">VIS 380–750</button>
+              <button data-range="700-1200" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">NIR 700–1200</button>
+              <button data-range="source" class="preset-btn text-[11px] px-2 py-0.5 rounded-md border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Wg źródła</button>
+            </div>
+            <span id="viewRangeNote" class="text-[10px] text-slate-500"></span>
+          </div>
+
+          <!-- Frame Center Slider -->
+          <div class="bg-slate-950/60 border border-slate-800/70 rounded-xl px-3 py-2 space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <label for="lambdaCenterRange" class="font-medium text-slate-300">Środek kadru matrycy (λ<sub>c</sub>)</label>
+              <span class="font-mono-tech text-sky-300">
+                <strong id="lambdaCenterVal">589.3</strong> nm
+                <span class="text-slate-500 ml-1.5">(okno: <span id="frameWindowRange">577.4 – 601.2</span> nm)</span>
+              </span>
+            </div>
+            <input id="lambdaCenterRange" type="range" min="250" max="1200" step="0.1" step="0.5" value="589.3" class="w-full" />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div id="doubletStatus" class="font-medium"></div>
+            <div class="text-slate-400 font-mono-tech" id="valleyRatioWrap">Siodło między pikami: <span id="valleyRatio" class="text-white"></span></div>
+          </div>
+        </div>
+
+        <!-- Bottom Grid: Scan Coverage + Quick Comparison side by side on XL screens -->
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-3.5">
+          <!-- Spectrum Scan Coverage Bar -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+              <div>
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Pokrycie skanowania (<span id="scanAxisLabel">250–1200</span> nm)</h2>
+                <p class="text-[11px] text-slate-400">Ułożenie klatek z overlapem dla λ<sub>min</sub>–λ<sub>max</sub></p>
+              </div>
+              <span class="font-mono-tech text-[11px] px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 shrink-0">
+                Krok: <strong id="scanStepNm" class="text-sky-300">0.0</strong> nm
+              </span>
+            </div>
+            <div class="relative w-full h-24 bg-slate-950/80 border border-slate-800/80 rounded-xl overflow-hidden">
+              <canvas id="scanCanvas" class="w-full h-full block"></canvas>
+            </div>
+          </div>
+
+          <!-- Quick Comparison Table -->
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400 mb-2">Szybkie porównanie konfiguracji</h2>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[11px] sm:text-xs border-collapse">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase tracking-wider">
+                    <th class="py-1.5 pr-2">Konfiguracja</th>
+                    <th class="py-1.5 px-1.5 text-right">Skala</th>
+                    <th class="py-1.5 px-1.5 text-right">1 ujęcie</th>
+                    <th class="py-1.5 px-1.5 text-right">Szczelina</th>
+                    <th class="py-1.5 px-1.5 text-right">FWHM</th>
+                    <th class="py-1.5 pl-1.5 text-right">Klatki</th>
+                  </tr>
+                </thead>
+                <tbody id="compareTableBody" class="divide-y divide-slate-800/60 font-mono-tech">
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <script>
+    // --- State ---
+    const state = {
+      g: 2400,
+      w: 10,
+      fColl: 80,
+      fCam: 125,
+      sensorPx: 3096,
+      pixelSize: 2.4,
+      order: 1,
+      devDeg: 34,
+      swapArms: false,
+      beamMm: 16,
+      gratingWMm: 25,
+      aberration: 1.0,
+      lambdaMin: 400,
+      lambdaMax: 800,
+      overlapPct: 20,
+      sourceKey: 'na',
+      viewMode: 'full', // 'full' | 'frame'
+      viewMin: 250,
+      viewMax: 1200,
+      lambdaCenter: 589.3
+    };
+
+    // --- Reference Spectra Database ---
+    const SPECTRA = {
+      na: {
+        name: 'Dublet sodu (Na D₁ / D₂)',
+        type: 'doublet',
+        xMin: 587.8,
+        xMax: 590.8,
+        defaultCenter: 589.3,
+        color: '#fbbf24',
+        isAbsorption: false,
+        lines: [
+          { l: 588.995, a: 1.0, label: 'D₂' },
+          { l: 589.592, a: 0.55, label: 'D₁' }
+        ],
+        broadBands: []
+      },
+      hg: {
+        name: 'Żółty dublet rtęci (Hg)',
+        type: 'doublet',
+        xMin: 574.0,
+        xMax: 582.0,
+        defaultCenter: 578.0,
+        color: '#a78bfa',
+        isAbsorption: false,
+        lines: [
+          { l: 576.960, a: 0.95, label: '577.0' },
+          { l: 579.066, a: 1.0, label: '579.1' }
+        ],
+        broadBands: []
+      },
+      halpha: {
+        name: 'H-α + dublet [N II] (mgławicowe)',
+        type: 'multi',
+        xMin: 652.0,
+        xMax: 661.0,
+        defaultCenter: 656.3,
+        color: '#f43f5e',
+        isAbsorption: false,
+        lines: [
+          { l: 654.81, a: 0.35, label: '[N II]' },
+          { l: 656.28, a: 1.0, label: 'H-α' },
+          { l: 658.35, a: 0.85, label: '[N II]' }
+        ],
+        broadBands: []
+      },
+      oiii: {
+        name: 'Tryplet [O III] + H-β',
+        type: 'multi',
+        xMin: 482.0,
+        xMax: 505.0,
+        defaultCenter: 493.5,
+        color: '#2dd4bf',
+        isAbsorption: false,
+        lines: [
+          { l: 486.13, a: 0.45, label: 'H-β' },
+          { l: 495.89, a: 0.35, label: '[O III]' },
+          { l: 500.68, a: 1.0, label: '[O III]' }
+        ],
+        broadBands: []
+      },
+      cfl: {
+        name: 'Świetlówka CFL (Hg + luminofory Tb/Eu)',
+        type: 'spectrum',
+        xMin: 380,
+        xMax: 720,
+        defaultCenter: 546.1,
+        color: '#38bdf8',
+        isAbsorption: false,
+        lines: [
+          { l: 404.66, a: 0.35, label: 'Hg' },
+          { l: 435.83, a: 0.72, label: 'Hg' },
+          { l: 487.7, a: 0.28, label: 'Tb' },
+          { l: 542.4, a: 0.65, label: 'Tb' },
+          { l: 546.07, a: 1.0, label: 'Hg' },
+          { l: 576.96, a: 0.22 },
+          { l: 579.07, a: 0.24 },
+          { l: 587.6, a: 0.20 },
+          { l: 611.6, a: 0.88, label: 'Eu' },
+          { l: 625.5, a: 0.22 },
+          { l: 707.0, a: 0.14 }
+        ],
+        broadBands: [
+          { l: 450, a: 0.12, sigma: 25 },
+          { l: 545, a: 0.20, sigma: 22 },
+          { l: 612, a: 0.16, sigma: 18 }
+        ]
+      },
+      neon: {
+        name: 'Lampa neonowa (Ne – kalibracyjna)',
+        type: 'spectrum',
+        xMin: 580,
+        xMax: 710,
+        defaultCenter: 640.2,
+        color: '#fb923c',
+        isAbsorption: false,
+        lines: [
+          { l: 585.25, a: 0.45, label: '585' },
+          { l: 588.19, a: 0.32 },
+          { l: 594.48, a: 0.40 },
+          { l: 603.00, a: 0.22 },
+          { l: 607.43, a: 0.48 },
+          { l: 609.62, a: 0.55 },
+          { l: 614.31, a: 0.62 },
+          { l: 616.36, a: 0.38 },
+          { l: 621.73, a: 0.40 },
+          { l: 626.65, a: 0.52 },
+          { l: 630.48, a: 0.35 },
+          { l: 633.44, a: 0.65 },
+          { l: 638.30, a: 0.60 },
+          { l: 640.22, a: 1.00, label: '640.2' },
+          { l: 650.65, a: 0.72 },
+          { l: 653.29, a: 0.38 },
+          { l: 659.90, a: 0.58 },
+          { l: 667.83, a: 0.48 },
+          { l: 671.70, a: 0.42 },
+          { l: 692.95, a: 0.62 },
+          { l: 703.24, a: 0.78, label: '703.2' }
+        ],
+        broadBands: []
+      },
+      sun: {
+        name: 'Widmo Słońca (linie Fraunhofera)',
+        type: 'spectrum',
+        xMin: 380,
+        xMax: 720,
+        defaultCenter: 589.3,
+        color: '#fde047',
+        isAbsorption: true,
+        lines: [
+          { l: 393.37, a: 0.78, label: 'K' , w: 1.0 },
+          { l: 396.85, a: 0.72, label: 'H' , w: 0.9 },
+          { l: 430.79, a: 0.48, label: 'G' , w: 0.12 },
+          { l: 486.13, a: 0.55, label: 'F' , w: 0.15 },
+          { l: 516.73, a: 0.36 , w: 0.03 },
+          { l: 517.27, a: 0.42 , w: 0.03 },
+          { l: 518.36, a: 0.52, label: 'b' , w: 0.035 },
+          { l: 527.04, a: 0.38, label: 'E' , w: 0.02 },
+          { l: 588.995, a: 0.52, label: 'D₂' , w: 0.05 },
+          { l: 589.592, a: 0.44, label: 'D₁' , w: 0.05 },
+          { l: 656.28, a: 0.58, label: 'C' , w: 0.12 },
+          { l: 686.72, a: 0.45, label: 'B' , w: 0.04 }
+        ],
+        broadBands: []
+      },
+      led: {
+        name: 'Biała dioda LED (5000K, poglądowe)',
+        type: 'spectrum',
+        xMin: 380,
+        xMax: 750,
+        defaultCenter: 550.0,
+        color: '#60a5fa',
+        isAbsorption: false,
+        lines: [],
+        broadBands: [
+          { l: 450, a: 0.95, sigma: 12 },
+          { l: 545, a: 0.55, sigma: 42 },
+          { l: 605, a: 0.42, sigma: 38 }
+        ]
+      },
+      uvc: {
+        name: 'Żarówka UVC (bakteriobójcza Hg)',
+        type: 'spectrum',
+        xMin: 200,
+        xMax: 620,
+        defaultCenter: 253.65,
+        color: '#c084fc',
+        isAbsorption: false,
+        lines: [
+          { l: 253.65, a: 1.00, label: '253.7 (UVC)' },
+          { l: 296.73, a: 0.12, label: '296.7' },
+          { l: 312.57, a: 0.18, label: '312.6' },
+          { l: 313.16, a: 0.15 },
+          { l: 365.02, a: 0.28, label: '365.0' },
+          { l: 404.66, a: 0.35, label: '404.7' },
+          { l: 435.83, a: 0.55, label: '435.8' },
+          { l: 546.07, a: 0.48, label: '546.1' },
+          { l: 576.96, a: 0.20 },
+          { l: 579.07, a: 0.22, label: '577/579' }
+        ],
+        broadBands: []
+      }
+    };
+
+    const COMPARE_PRESETS = [
+      { label: '2400 rys/mm / 10 µm', g: 2400, w: 10 },
+      { label: '1200 rys/mm / 25 µm', g: 1200, w: 25 },
+      { label: '600 rys/mm / 50 µm', g: 600, w: 50 },
+      { label: '300 rys/mm / 50 µm', g: 300, w: 50 }
+    ];
+
+    // --- Core Physics ---
+    const DEG = Math.PI / 180;
+
+    // Grating geometry for central wavelength lam (nm): constant deviation D = alpha - beta.
+    // sin(a) + sin(b) = m*g*lam  ->  2*sin(theta)*cos(D/2) = m*g*lam, alpha = theta + D/2, beta = theta - D/2
+    function gratingGeometry(cfg, lam) {
+      const s = cfg.order * cfg.g * lam * 1e-6;
+      const half = (cfg.devDeg * DEG) / 2;
+      const lim = 2 * Math.cos(half);
+      if (s >= 2) return { ok: false, reason: 'noOrder', s, lim };
+      if (s >= lim) return { ok: false, reason: 'noAngle', s, lim };
+      const theta = Math.asin(s / lim);
+      let alpha = theta + half, beta = theta - half;
+      if (cfg.swapArms) [alpha, beta] = [beta, alpha];
+      const grazing = Math.max(Math.abs(alpha), Math.abs(beta)) > 80 * DEG;
+      return { ok: true, s, lim, theta, alpha, beta, cosA: Math.cos(alpha), cosB: Math.cos(beta), grazing };
+    }
+
+    function computeMetrics(cfg, lamArg) {
+      const lam = lamArg ?? cfg.lambdaCenter;
+      const geo = gratingGeometry(cfg, lam);
+      if (!geo.ok) return { ok: false, geo, lam };
+
+      const dLambdaDxMm = (1e6 * geo.cosB) / (cfg.order * cfg.g * cfg.fCam);
+      const scaleNmPx = dLambdaDxMm * (cfg.pixelSize * 1e-3);
+      // Exact wavelengths at the sensor edges: beta changes by ±(half sensor)/f_cam across the frame
+      const halfAng = (cfg.sensorPx * cfg.pixelSize * 1e-3 / 2) / cfg.fCam;
+      const k = cfg.order * cfg.g * 1e-6;
+      const sinA = Math.sin(geo.alpha);
+      const lamAt = (db) => (sinA + Math.sin(geo.beta + db)) / k;
+      const e1 = lamAt(-halfAng), e2 = lamAt(halfAng);
+      const frameLo = Math.min(e1, e2), frameHi = Math.max(e1, e2);
+      const frameWidthNm = frameHi - frameLo;
+
+      const anamorphic = geo.cosA / geo.cosB;
+      const slitImgUm = cfg.w * (cfg.fCam / cfg.fColl) * anamorphic;
+      const slitImgPx = slitImgUm / cfg.pixelSize;
+      const deltaSlitNm = (slitImgUm * 1e-3) * dLambdaDxMm;
+
+      // Diffraction limit of the illuminated grating: R = m*N, N = g * (beam / cos(alpha))
+      const illumFull = cfg.beamMm / geo.cosA;
+      const illumMm = Math.min(illumFull, cfg.gratingWMm);
+      const overfilled = illumFull > cfg.gratingWMm;
+      const N = cfg.g * illumMm;
+      const R = cfg.order * N;
+      const deltaDiffNm = lam / R;
+
+      // Instrument profile: slit image, diffraction and one pixel added in quadrature,
+      // but never narrower than the Nyquist limit of 2 px.
+      const quad = Math.sqrt(deltaSlitNm ** 2 + deltaDiffNm ** 2 + scaleNmPx ** 2);
+      const fwhmGeomNm = Math.max(quad, 2 * scaleNmPx);
+      const fwhmRealNm = fwhmGeomNm * cfg.aberration;
+
+      return {
+        ok: true, geo, lam,
+        dLambdaDxMm, scaleNmPx, frameWidthNm, frameLo, frameHi,
+        anamorphic, slitImgUm, slitImgPx, deltaSlitNm,
+        illumMm, overfilled, R, deltaDiffNm,
+        fwhmGeomNm, fwhmRealNm
+      };
+    }
+
+    // Scan plan: frame width depends on lambda (cos beta changes), so step frame by frame.
+    function computeScan(cfg) {
+      const frames = [];
+      let start = cfg.lambdaMin;
+      let guard = 0;
+      const finish = (ok, failAt) => {
+        const steps = frames.slice(1).map((f, i) => f.start - frames[i].start);
+        const avgStep = steps.length ? steps.reduce((x, y) => x + y, 0) / steps.length : (frames[0] ? frames[0].end - frames[0].start : 0);
+        return { ok, frames, avgStep, failAt };
+      };
+      while (guard++ < 2000) {
+        // find frame width at its centre (two iterations are plenty)
+        let m = computeMetrics(cfg, start + 10);
+        if (!m.ok) return finish(false, start);
+        let c = start + (m.lam - m.frameLo);
+        m = computeMetrics(cfg, c);
+        if (!m.ok) return finish(false, start);
+        c = start + (m.lam - m.frameLo);
+        m = computeMetrics(cfg, c);
+        if (!m.ok) return finish(false, start);
+        const w = m.frameWidthNm;
+        frames.push({ start, end: start + w });
+        if (start + w >= cfg.lambdaMax) break;
+        start += Math.max(0.01, w * (1 - cfg.overlapPct / 100));
+      }
+      return finish(true, null);
+    }
+
+    const el = (id) => document.getElementById(id);
+
+    function setActiveBtn(containerId, valStr, attr = 'val') {
+      const container = el(containerId);
+      if (!container) return;
+      container.querySelectorAll('button').forEach((btn) => {
+        if (String(btn.dataset[attr]) === String(valStr)) {
+          btn.classList.add('active');
+        } else {
+          btn.classList.remove('active');
+        }
+      });
+    }
+
+    function syncCenterSlider() {
+      const spec = SPECTRA[state.sourceKey];
+      const slider = el('lambdaCenterRange');
+      const minVal = state.viewMin;
+      const maxVal = state.viewMax;
+      slider.min = minVal;
+      slider.max = maxVal;
+      slider.step = 0.1;
+      if (state.lambdaCenter < minVal) state.lambdaCenter = minVal;
+      if (state.lambdaCenter > maxVal) state.lambdaCenter = maxVal;
+      slider.value = state.lambdaCenter;
+    }
+
+    // --- Canvas 1: Live Spectrum Simulator ---
+    function drawLsfCanvas(metrics) {
+      const canvas = el('lsfCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 44, padR = 16, padT = 24, padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+
+      const spec = SPECTRA[state.sourceKey];
+      const fwhmReal = metrics.fwhmRealNm;
+      const halfFrame = metrics.frameWidthNm / 2;
+      const fLo = metrics.frameLo ?? state.lambdaCenter - halfFrame;
+      const fHi = metrics.frameHi ?? state.lambdaCenter + halfFrame;
+
+      let xMin = state.viewMin;
+      let xMax = state.viewMax;
+      if (state.viewMode === 'frame') {
+        xMin = fLo;
+        xMax = fHi;
+      }
+
+      const sigma = Math.max(0.002, fwhmReal / (2 * Math.sqrt(2 * Math.log(2))));
+      const gauss = (x, mu, amp, s) => amp * Math.exp(-0.5 * Math.pow((x - mu) / s, 2));
+
+      const evalSpectrum = (lam) => {
+        if (spec.isAbsorption) {
+          // Smooth solar continuum approximation (Planck-like envelope)
+          let base = 0.85 * Math.exp(-0.5 * Math.pow((lam - 510) / 210, 2)) + 0.15;
+          let abs = 0;
+          for (const ln of spec.lines) {
+            // intrinsic line (FWHM w) convolved with the instrument: width adds in quadrature,
+            // depth drops so that the equivalent width stays the same
+            const sI = (ln.w || 0.05) / 2.3548;
+            const sObs = Math.sqrt(sigma * sigma + sI * sI);
+            abs += gauss(lam, ln.l, ln.a * sI / sObs, sObs);
+          }
+          return Math.max(0.02, base * Math.max(0.05, 1 - Math.min(0.95, abs)));
+        }
+        let y = 0;
+        for (const b of spec.broadBands) {
+          y += gauss(lam, b.l, b.a, b.sigma);
+        }
+        for (const ln of spec.lines) {
+          y += gauss(lam, ln.l, ln.a, sigma);
+        }
+        return y;
+      };
+
+      // One sample per screen pixel. Lines narrower than a pixel would fall between samples,
+      // so each bin also checks the line centres inside it (max for emission, min for absorption).
+      const samples = Math.max(600, Math.round(plotW * dpr));
+      const binW = (xMax - xMin) / samples;
+      const ys = [];
+      let maxY = 0;
+      for (let i = 0; i <= samples; i++) {
+        const lam = xMin + i * binW;
+        let y = evalSpectrum(lam);
+        for (const ln of spec.lines) {
+          if (Math.abs(ln.l - lam) <= binW / 2) {
+            const yl = evalSpectrum(ln.l);
+            y = spec.isAbsorption ? Math.min(y, yl) : Math.max(y, yl);
+          }
+        }
+        ys.push({ lam, y });
+        if (y > maxY) maxY = y;
+      }
+      if (maxY < 1e-9) maxY = 1;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Subtle grid
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+      ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const gy = padT + (i / 4) * plotH;
+        ctx.beginPath();
+        ctx.moveTo(padL, gy);
+        ctx.lineTo(W - padR, gy);
+        ctx.stroke();
+      }
+
+      // Highlight 1-frame window when in 'full' view mode
+      if (state.viewMode === 'full') {
+        const fLeft = Math.max(xMin, fLo);
+        const fRight = Math.min(xMax, fHi);
+        if (fRight > fLeft) {
+          const px1 = padL + ((fLeft - xMin) / (xMax - xMin)) * plotW;
+          const px2 = padL + ((fRight - xMin) / (xMax - xMin)) * plotW;
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+          ctx.fillRect(px1, padT, Math.max(2, px2 - px1), plotH);
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.65)';
+          ctx.lineWidth = 1.2;
+          ctx.strokeRect(px1, padT, Math.max(2, px2 - px1), plotH);
+        }
+      }
+
+      // Reference line markers & labels
+      ctx.font = '10px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      for (const ln of spec.lines) {
+        if (ln.l < xMin || ln.l > xMax) continue;
+        const px = padL + ((ln.l - xMin) / (xMax - xMin)) * plotW;
+        ctx.save();
+        ctx.setLineDash([3, 3]);
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+        ctx.beginPath();
+        ctx.moveTo(px, padT);
+        ctx.lineTo(px, padT + plotH);
+        ctx.stroke();
+        ctx.restore();
+        if (ln.label) {
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.78)';
+          ctx.fillText(ln.label, px, padT - 4);
+        }
+      }
+
+      // Area fill
+      ctx.beginPath();
+      ys.forEach((pt, idx) => {
+        const px = padL + ((pt.lam - xMin) / (xMax - xMin)) * plotW;
+        const py = padT + plotH - (pt.y / maxY) * plotH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.lineTo(padL + plotW, padT + plotH);
+      ctx.lineTo(padL, padT + plotH);
+      ctx.closePath();
+      const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
+      grad.addColorStop(0, `${spec.color}59`);
+      grad.addColorStop(1, 'rgba(15, 23, 42, 0.02)');
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Curve stroke
+      ctx.beginPath();
+      ys.forEach((pt, idx) => {
+        const px = padL + ((pt.lam - xMin) / (xMax - xMin)) * plotW;
+        const py = padT + plotH - (pt.y / maxY) * plotH;
+        if (idx === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.strokeStyle = spec.color;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Axes & tick labels
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      if (state.viewMode === 'full') {
+        const span = xMax - xMin;
+        const tStep = [1, 2, 5, 10, 20, 25, 50, 100, 200].find((s) => span / s <= 10) || 500;
+        for (let lam = Math.ceil(xMin / tStep) * tStep; lam <= xMax + 1e-9; lam += tStep) {
+          const px = padL + ((lam - xMin) / (xMax - xMin)) * plotW;
+          ctx.fillText(String(lam), px, H - 12);
+        }
+      } else {
+        const ticks = 6;
+        const decimals = (xMax - xMin) < 15 ? 2 : 0;
+        for (let i = 0; i <= ticks; i++) {
+          const lam = xMin + (i / ticks) * (xMax - xMin);
+          const px = padL + (i / ticks) * plotW;
+          ctx.fillText(lam.toFixed(decimals), px, H - 12);
+        }
+      }
+
+      ctx.textAlign = 'right';
+      ctx.fillText('1.0', padL - 6, padT + 4);
+      ctx.fillText('0.5', padL - 6, padT + plotH / 2 + 4);
+      ctx.fillText('0.0', padL - 6, padT + plotH + 4);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '600 11px "Inter", sans-serif';
+      ctx.fillText(spec.name, padL, 12);
+
+      // Status / Valley calculation
+      const statusEl = el('doubletStatus');
+      const valleyWrap = el('valleyRatioWrap');
+      const valleyEl = el('valleyRatio');
+
+      if (!metrics.ok) {
+        valleyWrap.classList.add('hidden');
+        statusEl.textContent = 'Brak rzędu dyfrakcji dla tej konfiguracji: wykres pokazuje ostatni poprawny profil.';
+        statusEl.className = 'font-medium text-rose-400';
+      } else if (spec.type === 'doublet') {
+        valleyWrap.classList.remove('hidden');
+        const l1 = spec.lines[0].l;
+        const l2 = spec.lines[1].l;
+        let minBetween = Infinity;
+        for (let k = 0; k <= 100; k++) {
+          const lam = l1 + (k / 100) * (l2 - l1);
+          const v = evalSpectrum(lam);
+          if (v < minBetween) minBetween = v;
+        }
+        const peakMin = Math.min(evalSpectrum(l1), evalSpectrum(l2));
+        const valleyPct = Math.min(100, (minBetween / peakMin) * 100);
+        valleyEl.textContent = `${valleyPct.toFixed(1)}% wysokości mniejszego piku`;
+
+        if (valleyPct < 5) {
+          statusEl.textContent = 'Rozdzielone całkowicie (do poziomu tła).';
+          statusEl.className = 'font-medium text-emerald-400';
+        } else if (valleyPct < 81) {
+          statusEl.textContent = 'Rozdzielone wg kryterium Rayleigha (wyraźne siodło).';
+          statusEl.className = 'font-medium text-sky-400';
+        } else if (valleyPct < 99.5) {
+          statusEl.textContent = 'Na granicy rozdzielenia (bardzo płytkie siodło).';
+          statusEl.className = 'font-medium text-amber-400';
+        } else {
+          statusEl.textContent = 'Zlane w jeden pik — zbyt szerokie FWHM dla tego dubletu.';
+          statusEl.className = 'font-medium text-rose-400';
+        }
+      } else {
+        valleyWrap.classList.add('hidden');
+        if (state.sourceKey === 'uvc') {
+          statusEl.textContent = 'Główna linia bakteriobójcza Hg: 253,65 nm (wymaga optyki kwarcowej/lustrzanej).';
+          statusEl.className = 'font-medium text-violet-300';
+        } else {
+          statusEl.textContent = `Podgląd widma (${xMin.toFixed(1)}–${xMax.toFixed(1)} nm) dla realnego FWHM = ${fwhmReal.toFixed(3)} nm.`;
+          statusEl.className = 'font-medium text-slate-300';
+        }
+      }
+    }
+
+    // --- Canvas 2: Scan Coverage Bar ---
+    function drawScanCanvas(scan) {
+      const canvas = el('scanCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const padL = 16, padR = 16;
+      const barW = W - padL - padR;
+      const minAxis = Math.max(150, Math.min(state.viewMin, state.lambdaMin));
+      const maxAxis = Math.max(state.viewMax, state.lambdaMax);
+      el('scanAxisLabel').textContent = `${minAxis}–${maxAxis}`;
+      const toX = (lam) => padL + ((lam - minAxis) / (maxAxis - minAxis)) * barW;
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Visible spectrum strip
+      const vStart = Math.max(minAxis, 380);
+      const vEnd = Math.min(maxAxis, 750);
+      if (vEnd > vStart) {
+        const specGrad = ctx.createLinearGradient(toX(380), 0, toX(750), 0);
+        specGrad.addColorStop(0.0, 'rgba(139, 92, 246, 0.35)');
+        specGrad.addColorStop(0.2, 'rgba(59, 130, 246, 0.35)');
+        specGrad.addColorStop(0.4, 'rgba(34, 197, 94, 0.35)');
+        specGrad.addColorStop(0.65, 'rgba(234, 179, 8, 0.35)');
+        specGrad.addColorStop(1.0, 'rgba(239, 68, 68, 0.35)');
+        ctx.fillStyle = specGrad;
+        ctx.fillRect(toX(vStart), 10, toX(vEnd) - toX(vStart), 6);
+      }
+
+      // Highlight requested range
+      const reqStart = Math.max(minAxis, state.lambdaMin);
+      const reqEnd = Math.min(maxAxis, state.lambdaMax);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+      ctx.fillRect(toX(reqStart), 20, Math.max(2, toX(reqEnd) - toX(reqStart)), 46);
+
+      // Draw frames
+      const renderCount = Math.min(scan.frames.length, 300);
+      for (let i = 0; i < renderCount; i++) {
+        const fStart = scan.frames[i].start;
+        const fEnd = scan.frames[i].end;
+        if (fEnd < minAxis || fStart > maxAxis) continue;
+
+        const x1 = toX(Math.max(minAxis, fStart));
+        const x2 = toX(Math.min(maxAxis, fEnd));
+        const row = i % 2;
+        const y = row === 0 ? 24 : 44;
+
+        ctx.fillStyle = row === 0 ? 'rgba(56, 189, 248, 0.45)' : 'rgba(99, 102, 241, 0.45)';
+        ctx.strokeStyle = row === 0 ? '#38bdf8' : '#818cf8';
+        ctx.lineWidth = 1;
+        ctx.fillRect(x1, y, Math.max(2, x2 - x1), 16);
+        ctx.strokeRect(x1, y, Math.max(2, x2 - x1), 16);
+      }
+      if (!scan.ok) {
+        const xf = toX(Math.max(minAxis, Math.min(maxAxis, scan.failAt)));
+        ctx.fillStyle = 'rgba(244, 63, 94, 0.25)';
+        ctx.fillRect(xf, 20, toX(reqEnd) - xf, 46);
+        ctx.fillStyle = '#fda4af';
+        ctx.font = '600 11px "Inter", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('poza zasięgiem rzędu', Math.min(xf + 4, W - 130), 36);
+      }
+
+      // Axis labels
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      const step = (maxAxis - minAxis) > 700 ? 100 : 100;
+      const firstTick = Math.ceil(minAxis / step) * step;
+      for (let lam = firstTick; lam <= maxAxis; lam += step) {
+        const x = toX(lam);
+        ctx.fillText(`${lam} nm`, x, H - 8);
+      }
+    }
+
+    // --- Update UI ---
+    const fmtDeg = (r) => (r / DEG).toFixed(1) + '°';
+
+    function setBanner(kind, badgeText, text) {
+      const C = {
+        rose: ['rose'], emerald: ['emerald'], amber: ['amber'], orange: ['orange']
+      }[kind][0];
+      el('diagBanner').className = `rounded-2xl px-4 py-2.5 border border-${C}-500/40 bg-${C}-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2`;
+      el('diagBadge').className = `text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-${C}-500/20 text-${C}-300 border border-${C}-500/40`;
+      el('diagBadge').textContent = badgeText;
+      el('diagText').textContent = text;
+    }
+
+    function orderMessage(geo, cfg, lam) {
+      if (geo.reason === 'noOrder') {
+        return `Rząd m = ${cfg.order} nie istnieje dla ${cfg.g} rys/mm przy ${lam.toFixed(1)} nm: m·g·λ = ${geo.s.toFixed(3)} ≥ 2. ` +
+          `Najdłuższa fala w tym rzędzie to ${(2e6 / (cfg.order * cfg.g)).toFixed(0)} nm (teoretycznie, przy kątach 90°).`;
+      }
+      return `Przy kącie między ramionami D = ${cfg.devDeg}° nie da się ustawić siatki na ${lam.toFixed(1)} nm: ` +
+        `m·g·λ = ${geo.s.toFixed(3)}, a maksimum to 2·cos(D/2) = ${geo.lim.toFixed(3)}. ` +
+        `Zasięg w tym rzędzie: do ${(geo.lim * 1e6 / (cfg.order * cfg.g)).toFixed(0)} nm.`;
+    }
+
+    let lastGoodMetrics = null;
+
+    function updateAll() {
+      if (typeof saveState === 'function') saveState();
+      const m = computeMetrics(state);
+      const scan = computeScan(state);
+
+      el('gratingVal').textContent = state.g;
+      el('slitVal').textContent = state.w;
+      el('fCollVal').textContent = state.fColl;
+      el('fCamVal').textContent = state.fCam;
+      el('aberrationVal').textContent = state.aberration.toFixed(1);
+      el('kpiOverlapLbl').textContent = state.overlapPct;
+      el('lambdaCenterVal').textContent = state.lambdaCenter.toFixed(1);
+      el('uvcNote').classList.toggle('hidden', state.sourceKey !== 'uvc');
+
+      // scan KPIs
+      el('kpiFramesCount').textContent = scan.ok ? scan.frames.length : `${scan.frames.length} (niepełne)`;
+      el('scanStepNm').textContent = scan.avgStep ? scan.avgStep.toFixed(1) : '—';
+
+      const warn = el('orderWarn');
+      if (!m.ok) {
+        warn.classList.remove('hidden');
+        warn.innerHTML = '<strong class="text-rose-200">Brak rzędu dyfrakcji.</strong> ';
+        warn.appendChild(document.createTextNode(orderMessage(m.geo, state, m.lam)));
+        el('geomReadout').textContent = 'α, β: brak rozwiązania równania siatki dla λc';
+        for (const id of ['kpiDispMm', 'kpiDispPx', 'kpiFrameNm', 'kpiSlitUm', 'kpiSlitPx', 'kpiDeltaSlit', 'kpiFwhmGeom', 'kpiFwhmReal', 'kpiDiff', 'kpiR', 'kpiAnam', 'diagSlitPx']) el(id).textContent = '—';
+        el('diagFwhmReal').textContent = '—';
+        el('frameWindowRange').textContent = '—';
+        setBanner('rose', 'Konfiguracja niemożliwa', 'Zmień rząd, gęstość siatki, λc albo kąt między ramionami.');
+      } else {
+        warn.classList.toggle('hidden', !m.geo.grazing);
+        if (m.geo.grazing) {
+          warn.innerHTML = '<strong class="text-amber-200">Kąt prawie ślizgowy.</strong> ';
+          warn.appendChild(document.createTextNode('Jeden z kątów przekracza 80°: wydajność siatki i oświetlenie spadają, a obraz szczeliny jest silnie zniekształcony anamorficznie.'));
+        }
+        lastGoodMetrics = m;
+        const g = m.geo;
+        el('geomReadout').innerHTML =
+          `α = <span class="text-sky-300">${fmtDeg(g.alpha)}</span> · β = <span class="text-sky-300">${fmtDeg(g.beta)}</span> · ` +
+          `cosα/cosβ = <span class="text-amber-300">${m.anamorphic.toFixed(3)}</span><br>` +
+          `m·g·λ = ${g.s.toFixed(3)} (max ${g.lim.toFixed(3)}) · obrót siatki θ = ${fmtDeg(g.theta)}<br>` +
+          `oświetlona siatka ${m.illumMm.toFixed(1)} mm${m.overfilled ? ' <span class="text-amber-300">(wiązka większa niż siatka, winietowanie)</span>' : ''} · N = ${Math.round(m.R / state.order).toLocaleString('pl-PL')} rys`;
+
+        el('kpiDispMm').textContent = m.dLambdaDxMm.toFixed(2);
+        el('kpiDispPx').textContent = m.scaleNmPx.toFixed(4);
+        el('kpiFrameNm').textContent = m.frameWidthNm.toFixed(1);
+        el('kpiSlitUm').textContent = m.slitImgUm.toFixed(1);
+        el('kpiSlitPx').textContent = m.slitImgPx.toFixed(2);
+        el('kpiDeltaSlit').textContent = m.deltaSlitNm.toFixed(3);
+        el('kpiFwhmGeom').textContent = m.fwhmGeomNm.toFixed(3);
+        el('kpiFwhmReal').textContent = m.fwhmRealNm.toFixed(3);
+        el('kpiDiff').textContent = m.deltaDiffNm.toFixed(4);
+        el('kpiR').textContent = Math.round(m.R).toLocaleString('pl-PL');
+        el('kpiAnam').textContent = m.anamorphic.toFixed(2);
+        el('diagSlitPx').textContent = m.slitImgPx.toFixed(2);
+        el('diagFwhmReal').textContent = `${m.fwhmRealNm.toFixed(3)} nm`;
+        el('frameWindowRange').textContent = `${m.frameLo.toFixed(1)} – ${m.frameHi.toFixed(1)}`;
+
+        if (m.slitImgPx < 2.5) {
+          setBanner('rose', 'Niedopróbowanie (undersampling)', 'Obraz szczeliny jest mniejszy niż 2.5 px. Piksel matrycy ogranicza rozdzielczość: zwiększ f_cam albo użyj nieco szerszej szczeliny.');
+        } else if (m.slitImgPx <= 6.5) {
+          setBanner('emerald', 'Optymalne dopasowanie', 'Obraz szczeliny mieści się w idealnym zakresie próbkowania (ok. 2.5–6.5 px). Nie tracisz rozdzielczości na pikselu ani nadmiernie na szerokości linii.');
+        } else if (m.slitImgPx <= 10.0) {
+          setBanner('amber', 'Lekkie przepróbkowanie', 'Więcej światła (dobre SNR), ale szczelina zaczyna wyraźnie poszerzać piki względem potencjału matrycy i siatki.');
+        } else {
+          setBanner('orange', 'Przepróbkowanie / płaski profil', 'Obraz szczeliny przekracza 10 px: tracisz rozdzielczość widmową i marnujesz dyspersję siatki. Rozważ węższą szczelinę lub siatkę o mniejszej gęstości.');
+        }
+      }
+
+      // Comparison Table (all evaluated at the current λc)
+      const tbody = el('compareTableBody');
+      const rows = [
+        { label: `Aktualne (${state.g} / ${state.w} µm)`, cfg: { ...state }, isCurrent: true },
+        ...COMPARE_PRESETS.map((p) => ({ label: p.label, cfg: { ...state, g: p.g, w: p.w }, isCurrent: false }))
+      ];
+      tbody.innerHTML = rows.map((r) => {
+        const rm = computeMetrics(r.cfg);
+        const rs = computeScan(r.cfg);
+        const cls = r.isCurrent ? 'bg-sky-500/10 text-sky-200 font-semibold' : 'text-slate-300 hover:bg-slate-800/40';
+        if (!rm.ok) {
+          return `<tr class="${cls}"><td class="py-2 pr-3 font-sans">${r.label}</td><td colspan="5" class="py-2 px-2 text-right text-rose-300 font-sans">brak rzędu przy λc</td></tr>`;
+        }
+        return `
+          <tr class="${cls}">
+            <td class="py-2 pr-3 font-sans">${r.label}</td>
+            <td class="py-2 px-2 text-right">${rm.scaleNmPx.toFixed(4)}</td>
+            <td class="py-2 px-2 text-right">${rm.frameWidthNm.toFixed(1)}</td>
+            <td class="py-2 px-2 text-right">${rm.slitImgPx.toFixed(1)}</td>
+            <td class="py-2 px-2 text-right">${rm.fwhmRealNm.toFixed(3)}</td>
+            <td class="py-2 pl-2 text-right">${rs.ok ? rs.frames.length : '—'}</td>
+          </tr>`;
+      }).join('');
+
+      // simulator: when the order doesn't exist, still draw the reference spectrum with the last valid profile
+      drawLsfCanvas(m.ok ? m : { ...(lastGoodMetrics || { fwhmRealNm: 0.05, frameWidthNm: 20 }), ok: false, frameLo: undefined, frameHi: undefined });
+      drawScanCanvas(scan);
+    }
+
+    const DEFAULTS = JSON.parse(JSON.stringify(state));
+
+    // Push the state into every control (used by reset and by restoring after a reload)
+    function syncControls() {
+      el('gratingRange').value = state.g;
+      el('slitRange').value = state.w;
+      el('fCollInput').value = state.fColl;
+      el('fCamInput').value = state.fCam;
+      const custom = !(state.sensorPx === 3096 && state.pixelSize === 2.4);
+      el('cameraSelect').value = custom ? 'custom' : 'neptune';
+      el('customSensorFields').classList.toggle('hidden', !custom);
+      el('sensorPx').value = state.sensorPx;
+      el('pixelSize').value = state.pixelSize;
+      el('devInput').value = state.devDeg;
+      el('beamInput').value = state.beamMm;
+      el('gratingWInput').value = state.gratingWMm;
+      el('swapArms').checked = state.swapArms;
+      el('aberrationRange').value = state.aberration;
+      el('lambdaMin').value = state.lambdaMin;
+      el('lambdaMax').value = state.lambdaMax;
+      el('overlapInput').value = state.overlapPct;
+      el('viewMinInput').value = state.viewMin;
+      el('viewMaxInput').value = state.viewMax;
+      setActiveBtn('gratingPresets', state.g);
+      setActiveBtn('slitPresets', state.w);
+      setActiveBtn('fCollPresets', state.fColl);
+      setActiveBtn('fCamPresets', state.fCam);
+      setActiveBtn('orderPresets', state.order);
+      setActiveBtn('aberrationPresets', state.aberration.toFixed(1));
+      setActiveBtn('sourceSelector', state.sourceKey, 'src');
+      setActiveBtn('viewModeToggle', state.viewMode, 'mode');
+      syncCenterSlider();
+    }
+
+    function setViewRange(lo, hi) {
+      lo = Math.min(2000, Math.max(150, Number(lo)));
+      hi = Math.min(2000, Math.max(150, Number(hi)));
+      if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi - lo < 1) {
+        el('viewRangeNote').textContent = 'Zakres musi mieć co najmniej 1 nm (150–2000 nm).';
+        return;
+      }
+      el('viewRangeNote').textContent = '';
+      state.viewMin = lo;
+      state.viewMax = hi;
+      el('viewMinInput').value = lo;
+      el('viewMaxInput').value = hi;
+      syncCenterSlider();
+    }
+
+    // --- Event Bindings ---
+    function bindControls() {
+      el('gratingRange').addEventListener('input', (e) => {
+        state.g = Number(e.target.value);
+        setActiveBtn('gratingPresets', state.g);
+        updateAll();
+      });
+      el('gratingPresets').addEventListener('click', (e) => {
+        if (!e.target.dataset.val) return;
+        state.g = Number(e.target.dataset.val);
+        el('gratingRange').value = state.g;
+        setActiveBtn('gratingPresets', state.g);
+        updateAll();
+      });
+
+      el('slitRange').addEventListener('input', (e) => {
+        state.w = Number(e.target.value);
+        setActiveBtn('slitPresets', state.w);
+        updateAll();
+      });
+      el('slitPresets').addEventListener('click', (e) => {
+        if (!e.target.dataset.val) return;
+        state.w = Number(e.target.dataset.val);
+        el('slitRange').value = state.w;
+        setActiveBtn('slitPresets', state.w);
+        updateAll();
+      });
+
+      el('fCollInput').addEventListener('input', (e) => {
+        state.fColl = Math.max(10, Number(e.target.value) || 80);
+        setActiveBtn('fCollPresets', state.fColl);
+        updateAll();
+      });
+      el('fCollPresets').addEventListener('click', (e) => {
+        if (!e.target.dataset.val) return;
+        state.fColl = Number(e.target.dataset.val);
+        el('fCollInput').value = state.fColl;
+        setActiveBtn('fCollPresets', state.fColl);
+        updateAll();
+      });
+
+      el('fCamInput').addEventListener('input', (e) => {
+        state.fCam = Math.max(10, Number(e.target.value) || 125);
+        setActiveBtn('fCamPresets', state.fCam);
+        updateAll();
+      });
+      el('fCamPresets').addEventListener('click', (e) => {
+        if (!e.target.dataset.val) return;
+        state.fCam = Number(e.target.dataset.val);
+        el('fCamInput').value = state.fCam;
+        setActiveBtn('fCamPresets', state.fCam);
+        updateAll();
+      });
+
+      el('cameraSelect').addEventListener('change', (e) => {
+        const isCustom = e.target.value === 'custom';
+        el('customSensorFields').classList.toggle('hidden', !isCustom);
+        if (!isCustom) {
+          state.sensorPx = 3096;
+          state.pixelSize = 2.4;
+          el('sensorPx').value = 3096;
+          el('pixelSize').value = 2.4;
+        }
+        updateAll();
+      });
+      el('sensorPx').addEventListener('input', (e) => {
+        state.sensorPx = Math.max(10, Number(e.target.value) || 3096);
+        updateAll();
+      });
+      el('pixelSize').addEventListener('input', (e) => {
+        state.pixelSize = Math.max(0.1, Number(e.target.value) || 2.4);
+        updateAll();
+      });
+
+      el('orderPresets').addEventListener('click', (e) => {
+        if (!e.target.dataset.val) return;
+        state.order = Number(e.target.dataset.val);
+        setActiveBtn('orderPresets', state.order);
+        updateAll();
+      });
+
+      el('devInput').addEventListener('input', (e) => {
+        const v = Number(e.target.value);
+        state.devDeg = Number.isFinite(v) ? Math.min(170, Math.max(0, v)) : 34;
+        updateAll();
+      });
+      el('beamInput').addEventListener('input', (e) => {
+        state.beamMm = Math.max(0.5, Number(e.target.value) || 16);
+        updateAll();
+      });
+      el('gratingWInput').addEventListener('input', (e) => {
+        state.gratingWMm = Math.max(1, Number(e.target.value) || 25);
+        updateAll();
+      });
+      el('swapArms').addEventListener('change', (e) => {
+        state.swapArms = e.target.checked;
+        updateAll();
+      });
+
+      el('aberrationRange').addEventListener('input', (e) => {
+        state.aberration = Number(e.target.value);
+        setActiveBtn('aberrationPresets', state.aberration.toFixed(1));
+        updateAll();
+      });
+      el('aberrationPresets').addEventListener('click', (e) => {
+        if (!e.target.dataset.val) return;
+        state.aberration = Number(e.target.dataset.val);
+        el('aberrationRange').value = state.aberration;
+        setActiveBtn('aberrationPresets', state.aberration.toFixed(1));
+        updateAll();
+      });
+
+      el('lambdaMin').addEventListener('input', (e) => {
+        state.lambdaMin = Number(e.target.value) || 400;
+        updateAll();
+      });
+      el('lambdaMax').addEventListener('input', (e) => {
+        state.lambdaMax = Number(e.target.value) || 800;
+        updateAll();
+      });
+      el('overlapInput').addEventListener('input', (e) => {
+        state.overlapPct = Math.min(80, Math.max(0, Number(e.target.value) || 0));
+        updateAll();
+      });
+
+      // Reference spectrum selector
+      el('sourceSelector').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-src]');
+        if (!btn) return;
+        state.sourceKey = btn.dataset.src;
+        setActiveBtn('sourceSelector', state.sourceKey, 'src');
+        const spec = SPECTRA[state.sourceKey];
+        state.lambdaCenter = spec.defaultCenter;
+        if (state.sourceKey === 'uvc') {
+          state.lambdaMin = 250;
+          state.lambdaMax = 620;
+        } else if (state.lambdaMin === 250 && state.lambdaMax === 620) {
+          state.lambdaMin = 400;
+          state.lambdaMax = 800;
+        }
+        el('lambdaMin').value = state.lambdaMin;
+        el('lambdaMax').value = state.lambdaMax;
+        // keep the source's main line visible: fall back to the standard range if it is outside
+        if (spec.defaultCenter < state.viewMin || spec.defaultCenter > state.viewMax) setViewRange(250, 1200);
+        syncCenterSlider();
+        updateAll();
+      });
+
+      // View mode toggle
+      el('viewModeToggle').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-mode]');
+        if (!btn) return;
+        state.viewMode = btn.dataset.mode;
+        setActiveBtn('viewModeToggle', state.viewMode, 'mode');
+        updateAll();
+      });
+
+      // Plot range
+      const onRange = () => { setViewRange(el('viewMinInput').value, el('viewMaxInput').value); updateAll(); };
+      el('viewMinInput').addEventListener('change', onRange);
+      el('viewMaxInput').addEventListener('change', onRange);
+      el('viewPresets').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-range]');
+        if (!btn) return;
+        if (btn.dataset.range === 'source') {
+          const s = SPECTRA[state.sourceKey];
+          setViewRange(s.xMin, s.xMax);
+        } else {
+          const [lo, hi] = btn.dataset.range.split('-').map(Number);
+          setViewRange(lo, hi);
+        }
+        state.viewMode = 'full';
+        setActiveBtn('viewModeToggle', 'full', 'mode');
+        updateAll();
+      });
+
+      // Frame center slider
+      el('lambdaCenterRange').addEventListener('input', (e) => {
+        state.lambdaCenter = Number(e.target.value);
+        updateAll();
+      });
+
+      el('btnResetDefaults').addEventListener('click', () => {
+        Object.assign(state, DEFAULTS);
+        syncControls();
+        updateAll();
+      });
+
+      window.addEventListener('resize', () => updateAll());
+    }
+
+    // Init: settings are kept in localStorage so they survive a page reload
+    const STORAGE_KEY = 'starex-calculator.state';
+    function loadSaved() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'); } catch { return {}; }
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch { /* storage unavailable */ }
+    }
+    function start(saved) {
+      if (saved && typeof saved === 'object') {
+        for (const k of Object.keys(DEFAULTS)) if (k in saved && typeof saved[k] === typeof DEFAULTS[k]) state[k] = saved[k];
+        if (!SPECTRA[state.sourceKey]) state.sourceKey = DEFAULTS.sourceKey;
+      }
+      syncControls();
+      bindControls();
+      updateAll();
+    }
+    start(loadSaved());
+  </script>
+</body>
+</html>
