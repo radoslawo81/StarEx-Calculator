@@ -1,6 +1,6 @@
 # Obrotnica siatki Sol'Ex: ESP8266 + TMC2209 + joystick
 
-Sterownik silnika krokowego do obracania siatki dyfrakcyjnej w Sol'Ex / Star'Ex. Kąt tarczy przelicza na długość fali tym samym równaniem siatki co [kalkulator](../README.md).
+Sterownik silnika krokowego do obracania siatki dyfrakcyjnej w Sol'Ex / Star'Ex. Kąt tarczy przelicza na długość fali z równania siatki (to samo podejście co w [kalkulatorze](../README.md)).
 
 Szkic: `ObrotnicaSolEx/ObrotnicaSolEx.ino` (skompilowany bez błędów i ostrzeżeń dla płytki „NodeMCU 1.0 (ESP-12E Module)”, rdzeń ESP8266 3.1.2, w obu wariantach: joystick i enkoder).
 
