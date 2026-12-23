@@ -26,6 +26,10 @@ Ustawienia są zapamiętywane w przeglądarce (localStorage). Przycisk „Przywr
 
 To jeden plik HTML: wystarczy otworzyć `index.html` w przeglądarce. Style ładowane są z CDN Tailwind, a czcionki z Google Fonts, więc do poprawnego wyglądu potrzebny jest internet.
 
+### Obrotnica siatki (Arduino)
+
+W folderze [`obrotnica/`](obrotnica/) jest szkic Arduino (ESP8266 NodeMCU + TMC2209 + joystick/enkoder + OLED) do obracania siatki silnikiem krokowym, z opisem połączeń, kalibracji i API (USB/Wi-Fi). Opis jest po polsku.
+
 ### Powiązane projekty
 
 - [WebSpectrometer2.0](https://github.com/radoslawo81/WebSpectrometer2.0): przeglądarkowy spektrometr do rejestracji i kalibracji widm.
@@ -55,6 +59,10 @@ Settings are kept in the browser (localStorage). The "Przywróć mój zestaw" bu
 ### Running locally
 
 It is a single HTML file: open `index.html` in a browser. Styles come from the Tailwind CDN and fonts from Google Fonts, so an internet connection is needed for the intended look.
+
+### Grating turntable (Arduino)
+
+The [`obrotnica/`](obrotnica/) folder holds an Arduino sketch (ESP8266 NodeMCU + TMC2209 + joystick/encoder + OLED) that turns the grating with a stepper motor, with wiring, calibration and API (USB/Wi-Fi) notes. The description is in Polish.
 
 ### Related projects
 
