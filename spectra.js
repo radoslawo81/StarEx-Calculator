@@ -118,7 +118,10 @@
     const tiles = (m.tiles || [])
       .filter((t) => Array.isArray(t.values) && t.values.length > 10 && t.step > 0)
       .map((t) => ({ ...t, values: Float64Array.from(t.values) }));
-    return joinTiles(tiles, m.options);
+    // A copy saved without its options: frames of a motorized scan share one exposure, so matching
+    // their brightness one to another would only add up errors
+    const missing = tiles.every((t) => t.motor) ? { matchGain: false, edgeCrop: 0.05 } : {};
+    return joinTiles(tiles, { ...missing, ...m.options });
   }
   function joinTiles(tiles, options) {
     const r = Mosaic.assemble(tiles, { ...Mosaic.DEFAULT_OPTIONS, ...options });
