@@ -56,6 +56,23 @@
       border-color: #38bdf8;
       color: #ffffff;
     }
+    .tab-btn.active {
+      background-color: #0284c7;
+      color: #ffffff;
+    }
+    .fld {
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 12px;
+      color: #ffffff;
+      min-width: 0;
+    }
+    .fld:focus {
+      outline: none;
+      border-color: #0ea5e9;
+    }
     .source-btn.active {
       background-color: #0284c7;
       border-color: #38bdf8;
@@ -75,10 +92,14 @@
           Kalkulator Spektroskopu Star'Ex / Lab'Ex
         </h1>
         <p class="text-[11px] sm:text-xs text-slate-400">
-          Interaktywny symulator rozdzielczości, próbkowania matrycy, skanowania i widm referencyjnych
+          Interaktywny symulator rozdzielczości, próbkowania matrycy, skanowania i widm referencyjnych, porównywanie zmierzonych widm
         </p>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <nav id="tabs" class="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800" aria-label="Widok">
+          <button data-tab="kalkulator" class="tab-btn active text-xs font-medium px-2.5 py-1 rounded-md transition">Kalkulator</button>
+          <button data-tab="widma" class="tab-btn text-xs font-medium px-2.5 py-1 rounded-md transition">Porównanie widm</button>
+        </nav>
         <button id="btnResetDefaults" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 transition">
           Przywróć mój zestaw (Sol'Ex 2400 / 10 µm / 80–125 mm)
         </button>
@@ -86,7 +107,7 @@
     </div>
   </header>
 
-  <main class="max-w-[1600px] mx-auto px-3 sm:px-5 py-3">
+  <main id="viewKalkulator" class="max-w-[1600px] mx-auto px-3 sm:px-5 py-3">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
 
       <!-- Left Column: Controls -->
@@ -413,6 +434,154 @@
           </div>
         </div>
 
+      </section>
+    </div>
+  </main>
+
+  <!-- Spectra comparison (spectra.js) -->
+  <main id="viewWidma" class="hidden max-w-[1600px] mx-auto px-3 sm:px-5 py-3">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+
+      <section class="lg:col-span-4 space-y-3">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Widma <span id="spCount" class="text-slate-400 font-normal normal-case"></span></h2>
+            <button id="spClear" class="text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Usuń wszystkie</button>
+          </div>
+          <div id="spDrop" class="rounded-xl border border-dashed border-slate-600 bg-slate-950/60 px-3 py-3 text-center space-y-2 transition">
+            <div class="flex flex-wrap justify-center gap-1.5">
+              <button id="spOpen" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white transition">Wczytaj pliki</button>
+              <button id="spMemory" class="text-xs font-medium px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition" aria-expanded="false">Z pamięci WebSpectrometera</button>
+            </div>
+            <p class="text-[11px] text-slate-400">albo przeciągnij tu pliki CSV / TXT (długość fali, wartość)</p>
+            <input id="spFile" type="file" accept=".csv,.txt,.dat,.tsv" multiple class="hidden" />
+          </div>
+          <div id="spMemoryList" class="hidden rounded-xl border border-slate-700 bg-slate-950/80 p-2 space-y-1"></div>
+          <div id="spMsg" class="hidden rounded-xl border border-amber-500/50 bg-amber-950/40 px-3 py-2 text-[11px] text-amber-100" role="status"></div>
+          <ul id="spList" class="space-y-1.5"></ul>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Obróbka</h2>
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="spDark" class="text-[10px] text-slate-400 block mb-0.5">Tło do odjęcia</label>
+              <select id="spDark" class="fld w-full"></select>
+            </div>
+            <div>
+              <label for="spDarkConst" class="text-[10px] text-slate-400 block mb-0.5">Stałe tło [zliczenia]</label>
+              <input id="spDarkConst" type="number" step="1" class="fld w-full font-mono-tech" />
+            </div>
+            <div>
+              <label for="spNorm" class="text-[10px] text-slate-400 block mb-0.5">Normalizacja</label>
+              <select id="spNorm" class="fld w-full">
+                <option value="none">Brak</option>
+                <option value="max">Do maksimum = 1</option>
+                <option value="area">Do równego pola</option>
+                <option value="at">Do 1 przy wybranej λ</option>
+              </select>
+            </div>
+            <div>
+              <label for="spNormAt" class="text-[10px] text-slate-400 block mb-0.5">λ normalizacji [nm]</label>
+              <input id="spNormAt" type="number" step="0.1" class="fld w-full font-mono-tech" />
+            </div>
+            <div>
+              <label for="spSmooth" class="text-[10px] text-slate-400 block mb-0.5">Wygładzanie [nm]</label>
+              <input id="spSmooth" type="number" min="0" step="0.05" class="fld w-full font-mono-tech" />
+            </div>
+          </div>
+          <p id="spProcNote" class="text-[11px] text-slate-400"></p>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Działanie na dwóch widmach</h2>
+          <div>
+            <label for="spOp" class="text-[10px] text-slate-400 block mb-0.5">Działanie</label>
+            <select id="spOp" class="fld w-full">
+              <option value="">Brak</option>
+              <option value="T">Przepuszczalność (iloraz) A / B [%]</option>
+              <option value="A">Absorbancja −log₁₀(A / B)</option>
+              <option value="diff">Różnica A − B</option>
+              <option value="sum">Suma A + B</option>
+              <option value="mul">Iloczyn A × B (np. korekcja czułości)</option>
+            </select>
+          </div>
+          <div class="grid grid-cols-[1fr_auto_1fr] gap-2 items-end">
+            <div class="min-w-0">
+              <label for="spA" id="spALabel" class="text-[10px] text-slate-400 block mb-0.5">A</label>
+              <select id="spA" class="fld w-full"></select>
+            </div>
+            <button id="spSwap" class="text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition mb-0.5" title="Zamień A i B" aria-label="Zamień A i B">⇄</button>
+            <div class="min-w-0">
+              <label for="spB" id="spBLabel" class="text-[10px] text-slate-400 block mb-0.5">B</label>
+              <select id="spB" class="fld w-full"></select>
+            </div>
+          </div>
+          <div id="spWeakWrap">
+            <label for="spWeak" class="text-[10px] text-slate-400 block mb-0.5">Pomijaj miejsca, gdzie B jest słabsze niż [% maksimum]</label>
+            <input id="spWeak" type="number" min="0" max="90" step="0.5" class="fld w-24 font-mono-tech" />
+          </div>
+          <p id="spOpNote" class="text-[11px] text-slate-400"></p>
+          <button id="spKeep" class="text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Dodaj wynik do listy widm</button>
+        </div>
+      </section>
+
+      <section class="lg:col-span-8 space-y-3.5">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2.5">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Wykres widm</h2>
+            <div class="flex flex-wrap items-end gap-1.5 text-xs">
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 pb-1"><input id="spLog" type="checkbox" class="accent-sky-500" /> skala log</label>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300 pb-1 mr-1"><input id="spMarks" type="checkbox" class="accent-sky-500" /> opisz piki</label>
+              <input id="spFrom" type="number" step="1" class="fld w-20 font-mono-tech" aria-label="Wykres od [nm]" />
+              <span class="text-slate-500 pb-1">–</span>
+              <input id="spTo" type="number" step="1" class="fld w-20 font-mono-tech" aria-label="Wykres do [nm]" />
+              <span class="text-slate-500 pb-1">nm</span>
+              <button id="spFull" class="text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Cały zakres</button>
+              <button id="spPng" class="text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Zapisz PNG</button>
+              <button id="spCsv" class="text-[11px] px-2.5 py-1 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 transition">Zapisz CSV</button>
+            </div>
+          </div>
+          <div id="spLegend" class="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-slate-300"></div>
+          <div class="relative w-full h-80 sm:h-96 bg-slate-950/80 border border-slate-800/80 rounded-xl overflow-hidden">
+            <canvas id="spCanvas" class="w-full h-full block cursor-crosshair" style="touch-action: pan-y"></canvas>
+            <div id="spTip" class="hidden absolute pointer-events-none rounded-lg border border-slate-700 bg-slate-950/95 px-2.5 py-1.5 text-[11px] font-mono-tech"></div>
+          </div>
+          <p class="text-[11px] text-slate-500">Przeciągnij po wykresie, aby powiększyć zakres. Dwuklik wraca do całości.</p>
+        </div>
+
+        <div id="spResultCard" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2.5">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Wynik: <span id="spResultName" class="normal-case text-slate-200"></span></h2>
+          <div class="relative w-full h-64 bg-slate-950/80 border border-slate-800/80 rounded-xl overflow-hidden">
+            <canvas id="spResultCanvas" class="w-full h-full block cursor-crosshair" style="touch-action: pan-y"></canvas>
+            <div id="spResultTip" class="hidden absolute pointer-events-none rounded-lg border border-slate-700 bg-slate-950/95 px-2.5 py-1.5 text-[11px] font-mono-tech"></div>
+          </div>
+          <div id="spResultStats" class="flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-300"></div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Zestawienie w widocznym zakresie</h2>
+            <label class="text-[11px] text-slate-400 flex items-center gap-1.5">Widmo odniesienia
+              <select id="spRef" class="fld max-w-[14rem]"></select>
+            </label>
+          </div>
+          <div class="overflow-x-auto"><table id="spStats" class="w-full text-left text-[11px] sm:text-xs border-collapse"></table></div>
+          <p class="text-[11px] text-slate-500">Piki i pole liczone są z widm po obróbce. Różnica kształtu: 0% to ten sam kształt, 100% to brak części wspólnej, niezależnie od jasności.</p>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Piki widma odniesienia i przesunięcia pozostałych</h2>
+            <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+              <label class="flex items-center gap-1.5">próg [% zakresu wartości]
+                <input id="spProm" type="number" min="0.1" max="90" step="0.5" class="fld w-16 font-mono-tech" /></label>
+              <label class="flex items-center gap-1.5">szukaj w promieniu [nm]
+                <input id="spTol" type="number" min="0.01" step="0.1" class="fld w-16 font-mono-tech" /></label>
+            </div>
+          </div>
+          <div class="overflow-x-auto max-h-96 overflow-y-auto"><table id="spPeaks" class="w-full text-left text-[11px] sm:text-xs border-collapse"></table></div>
+        </div>
       </section>
     </div>
   </main>
@@ -1443,5 +1612,8 @@
     }
     start(loadSaved());
   </script>
+  <script src="mosaic.js"></script>
+  <script src="spectra-core.js"></script>
+  <script src="spectra.js"></script>
 </body>
 </html>
