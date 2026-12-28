@@ -30,6 +30,10 @@ To jeden plik HTML: wystarczy otworzyć `index.html` w przeglądarce. Style ład
 
 W folderze [`obrotnica/`](obrotnica/) jest szkic Arduino (ESP8266 NodeMCU + TMC2209 + joystick/enkoder + OLED) do obracania siatki silnikiem krokowym, z opisem połączeń, kalibracji i API (USB/Wi-Fi). Opis jest po polsku.
 
+### Specyfikacja spektrometru
+
+Pełna specyfikacja mojego zestawu Sol'Ex 2400 l/mm + Neptune-M (parametry, optyka, kamera, obrotnica, ustawienia): [`specyfikacja/SPECYFIKACJA.md`](specyfikacja/SPECYFIKACJA.md).
+
 ### Powiązane projekty
 
 - [WebSpectrometer2.0](https://github.com/radoslawo81/WebSpectrometer2.0): przeglądarkowy spektrometr do rejestracji i kalibracji widm.
@@ -63,6 +67,10 @@ It is a single HTML file: open `index.html` in a browser. Styles come from the T
 ### Grating turntable (Arduino)
 
 The [`obrotnica/`](obrotnica/) folder holds an Arduino sketch (ESP8266 NodeMCU + TMC2209 + joystick/encoder + OLED) that turns the grating with a stepper motor, with wiring, calibration and API (USB/Wi-Fi) notes. The description is in Polish.
+
+### Spectrometer specification
+
+Full specification of my Sol'Ex 2400 l/mm + Neptune-M setup (parameters, optics, camera, turntable, settings): [`specyfikacja/SPECIFICATION.en.md`](specyfikacja/SPECIFICATION.en.md).
 
 ### Related projects
 
