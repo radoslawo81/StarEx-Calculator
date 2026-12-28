@@ -135,10 +135,29 @@
     let scan = {};
     try { scan = JSON.parse(localStorage.getItem('webspectrometer.scan') || '{}'); } catch { /* defaults */ }
     const geometry = { lines: 2400, deviation: 34, focal: scan.focal > 0 ? scan.focal : 125, sensorWidth: 3096 * 0.0024 };
-    const tiles = frames
-      .filter((f) => f && f.a && f.a.length > 10 && f.nm > 0)
-      .map((f) => ({ ...Mosaic.scanTile(geometry, f.a, f.nm), fixed: true }));
-    return joinTiles(tiles, { matchGain: false, edgeCrop: 0.05 });
+    const good = frames.filter((f) => f && f.a && f.a.length > 10 && f.nm > 0);
+    // Camera frames are saved as read out, so the wavelength may fall along the sensor. In the right
+    // direction neighbouring frames agree where they overlap
+    const [along, against] = [false, true].map((reverse) => good
+      .map((f) => ({ ...Mosaic.scanTile(geometry, reverse ? Array.from(f.a).reverse() : f.a, f.nm), fixed: true }))
+      .sort((p, q) => p.nm0 - q.nm0));
+    return joinTiles(seamError(against) < seamError(along) ? against : along, { matchGain: false, edgeCrop: 0.05 });
+  }
+  // Mean difference of neighbouring frames where they overlap
+  function seamError(tiles) {
+    const curves = tiles.map((t) => ({ x: Float64Array.from(t.values, (_, i) => t.nm0 + i * t.step), y: t.values }));
+    let sum = 0;
+    let n = 0;
+    for (let i = 1; i < curves.length; i++) {
+      const [a, b] = [curves[i - 1], curves[i]];
+      const [lo, hi] = [b.x[0], a.x.at(-1)];
+      for (let k = 1; k < 40 && hi > lo; k++) {
+        const nm = lo + ((hi - lo) * k) / 40;
+        sum += Math.abs(Spectra.valueAt(a, nm) - Spectra.valueAt(b, nm));
+        n++;
+      }
+    }
+    return n ? sum / n : 0;
   }
 
   // [{ name, info, read: async () => spectrum }]
