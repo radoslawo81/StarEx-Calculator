@@ -20,11 +20,23 @@ Interaktywny kalkulator spektroskopu z siatką dyfrakcyjną o stałym kącie mi�
 - **Plan skanowania pełnego widma**: liczba kadrów i kąty siatki dla zadanego zakresu i zakładki (overlap).
 - **Szybkie porównanie konfiguracji** (siatki, szczeliny, ogniskowe).
 
+### Porównanie widm
+
+Zakładka [„Porównanie widm”](https://radoslawo81.github.io/StarEx-Calculator/#widma) pokazuje do 8 zmierzonych widm na jednym wykresie:
+
+- **Wczytywanie**: pliki CSV / TXT (WebSpectrometer, Theremino Spectrometer i inne z kolumnami: długość fali, wartość) albo prosto z pamięci WebSpectrometera, jeśli był używany w tej samej przeglądarce.
+- **Obróbka**: odjęcie tła (widmo albo stała), normalizacja (maksimum, pole, wybrana λ), wygładzanie, przesunięcie skali nm.
+- **Działania na dwóch widmach**: przepuszczalność A/B, absorbancja −log₁₀(A/B), różnica, suma, iloczyn; dla filtrów także krawędzie w połowie wysokości.
+- **Zestawienie**: maksimum, główny pik i FWHM, środek ciężkości, pole, udziały pasm, różnica kształtu; tabela pików z przesunięciami względem widma odniesienia.
+- **Zapis**: CSV na wspólnej skali i PNG.
+
+Widma zostają w przeglądarce (IndexedDB), nic nie jest wysyłane.
+
 Ustawienia są zapamiętywane w przeglądarce (localStorage). Przycisk „Przywróć mój zestaw” wraca do konfiguracji Sol'Ex 2400 l/mm / 10 µm / 80–125 mm z kamerą Player One Neptune-M.
 
 ### Uruchomienie lokalne
 
-To jeden plik HTML: wystarczy otworzyć `index.html` w przeglądarce. Style ładowane są z CDN Tailwind, a czcionki z Google Fonts, więc do poprawnego wyglądu potrzebny jest internet.
+Pobierz całe repozytorium i otwórz `index.html` w przeglądarce (porównanie widm korzysta z plików `mosaic.js`, `spectra-core.js` i `spectra.js` obok). Style ładowane są z CDN Tailwind, a czcionki z Google Fonts, więc do poprawnego wyglądu potrzebny jest internet.
 
 ### Obrotnica siatki (Arduino)
 
@@ -58,11 +70,23 @@ An interactive calculator for diffraction-grating spectroscopes with a fixed ang
 - **Full-spectrum scan plan**: number of frames and grating angles for a given range and overlap.
 - **Quick configuration comparison** (gratings, slits, focal lengths).
 
+### Spectra comparison
+
+The ["Porównanie widm"](https://radoslawo81.github.io/StarEx-Calculator/#widma) tab shows up to 8 measured spectra on one chart:
+
+- **Loading**: CSV / TXT files (WebSpectrometer, Theremino Spectrometer and others with wavelength and value columns), or straight from WebSpectrometer's memory if it was used in the same browser.
+- **Processing**: dark subtraction (spectrum or constant), normalization (maximum, area, chosen λ), smoothing, shift of the nm scale.
+- **Two spectra**: transmittance A/B, absorbance −log₁₀(A/B), difference, sum, product; for filters also the half-height edges.
+- **Summary**: maximum, main peak and FWHM, centroid, area, band shares, shape difference; a table of peaks with shifts against the reference spectrum.
+- **Saving**: CSV on a common scale and PNG.
+
+Spectra stay in the browser (IndexedDB), nothing is uploaded.
+
 Settings are kept in the browser (localStorage). The "Przywróć mój zestaw" button restores the Sol'Ex 2400 l/mm / 10 µm / 80–125 mm setup with a Player One Neptune-M camera.
 
 ### Running locally
 
-It is a single HTML file: open `index.html` in a browser. Styles come from the Tailwind CDN and fonts from Google Fonts, so an internet connection is needed for the intended look.
+Download the whole repository and open `index.html` in a browser (the spectra comparison uses `mosaic.js`, `spectra-core.js` and `spectra.js` next to it). Styles come from the Tailwind CDN and fonts from Google Fonts, so an internet connection is needed for the intended look.
 
 ### Grating turntable (Arduino)
 
