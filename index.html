@@ -531,7 +531,13 @@
           <div class="flex flex-wrap items-end justify-between gap-2">
             <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Wykres widm</h2>
             <div class="flex flex-wrap items-end gap-1.5 text-xs">
-              <label class="flex items-center gap-1 text-[11px] text-slate-300 pb-1"><input id="spLog" type="checkbox" class="accent-sky-500" /> skala log</label>
+              <label class="flex items-center gap-1 text-[11px] text-slate-300">skala
+                <select id="spScale" class="fld">
+                  <option value="lin">liniowa</option>
+                  <option value="log">log</option>
+                  <option value="weak">słabe + silne</option>
+                </select></label>
+              <label id="spGainWrap" class="hidden flex items-center gap-1 text-[11px] text-slate-300 pb-1" title="W lewo: prawie jak skala liniowa. W prawo: najsłabsze linie są najwyższe">podbicie słabych <input id="spGain" type="range" min="0" max="100" step="1" class="w-24 accent-sky-500" /></label>
               <label class="flex items-center gap-1 text-[11px] text-slate-300 pb-1 mr-1"><input id="spMarks" type="checkbox" class="accent-sky-500" /> opisz piki</label>
               <input id="spFrom" type="number" step="1" class="fld w-20 font-mono-tech" aria-label="Wykres od [nm]" />
               <span class="text-slate-500 pb-1">–</span>
@@ -548,6 +554,7 @@
             <div id="spTip" class="hidden absolute pointer-events-none rounded-lg border border-slate-700 bg-slate-950/95 px-2.5 py-1.5 text-[11px] font-mono-tech"></div>
           </div>
           <p class="text-[11px] text-slate-500">Przeciągnij po wykresie, aby powiększyć zakres. Dwuklik wraca do całości.</p>
+          <p id="spScaleNote" class="hidden text-[11px] text-slate-400">Oś pokazuje, o ile sygnał jest wyższy od własnego poziomu tła widma (wyznaczanego automatycznie): przy tle równomiernie, wyżej logarytmicznie. Wysokości linii nie są więc proporcjonalne do natężenia, dokładną wartość pokazuje kursor. Dane, tabele i CSV się nie zmieniają.</p>
         </div>
 
         <div id="spResultCard" class="hidden bg-slate-900/90 border border-slate-800 rounded-2xl p-3.5 shadow-xl space-y-2.5">

@@ -26,6 +26,7 @@ Zakładka [„Porównanie widm”](https://radoslawo81.github.io/StarEx-Calculat
 
 - **Wczytywanie**: pliki CSV / TXT (WebSpectrometer, Theremino Spectrometer i inne z kolumnami: długość fali, wartość) albo prosto z pamięci WebSpectrometera, jeśli był używany w tej samej przeglądarce.
 - **Obróbka**: odjęcie tła (widmo albo stała), normalizacja (maksimum, pole, wybrana λ), wygładzanie, przesunięcie skali nm.
+- **Skala „słabe + silne”**: linie tysiące razy słabsze od najsilniejszej widać na jednym wykresie z nią. Wysokość liczona jest od poziomu tła każdego widma w skali arcsinh, suwak reguluje podbicie słabych sygnałów.
 - **Działania na dwóch widmach**: przepuszczalność A/B, absorbancja −log₁₀(A/B), różnica, suma, iloczyn; dla filtrów także krawędzie w połowie wysokości.
 - **Zestawienie**: maksimum, główny pik i FWHM, środek ciężkości, pole, udziały pasm, różnica kształtu; tabela pików z przesunięciami względem widma odniesienia.
 - **Zapis**: CSV na wspólnej skali i PNG.
@@ -76,6 +77,7 @@ The ["Porównanie widm"](https://radoslawo81.github.io/StarEx-Calculator/#widma)
 
 - **Loading**: CSV / TXT files (WebSpectrometer, Theremino Spectrometer and others with wavelength and value columns), or straight from WebSpectrometer's memory if it was used in the same browser.
 - **Processing**: dark subtraction (spectrum or constant), normalization (maximum, area, chosen λ), smoothing, shift of the nm scale.
+- **“Weak + strong” scale**: lines thousands of times weaker than the strongest one are visible on the same chart. Heights are measured from each spectrum's own background level on an arcsinh scale; a slider sets how much weak signals are lifted.
 - **Two spectra**: transmittance A/B, absorbance −log₁₀(A/B), difference, sum, product; for filters also the half-height edges.
 - **Summary**: maximum, main peak and FWHM, centroid, area, band shares, shape difference; a table of peaks with shifts against the reference spectrum.
 - **Saving**: CSV on a common scale and PNG.
