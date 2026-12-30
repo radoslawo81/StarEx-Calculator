@@ -10,7 +10,7 @@
   const DEFAULTS = {
     dark: 0, darkConst: 0, norm: 'none', normAt: 550, smooth: 0,
     op: '', a: 0, b: 0, weak: 2,
-    from: null, to: null, log: false, marks: true, ref: 0, prom: 5, tol: 1.5,
+    from: null, to: null, scale: 'lin', gain: 100, marks: true, ref: 0, prom: 5, tol: 1.5,
   };
   const cfg = { ...DEFAULTS };
   // { id, name, color, visible, shift, raw, light, unit, x, y }; raw: camera counts, the dark is
@@ -69,6 +69,7 @@
       for (const k of Object.keys(DEFAULTS)) {
         if (k in saved && (DEFAULTS[k] === null || typeof saved[k] === typeof DEFAULTS[k])) cfg[k] = saved[k];
       }
+      if (saved.log === true && !saved.scale) cfg.scale = 'log'; // saved before there were three scales
     } catch { /* damaged settings: start with the defaults */ }
     try {
       items = await request((await db()).transaction('widma').objectStore('widma').getAll());
@@ -272,7 +273,16 @@
     if (!(hi > lo)) [lo, hi] = Number.isFinite(lo0) && hi0 > lo0 ? [lo0, hi0] : [400, 700];
     const ref = shown.find((s) => s.id === cfg.ref) || shown[0];
     const peaks = new Map(shown.map((s) => [s.id, Spectra.peaks(drawn.get(s.id), lo, hi, cfg.prom / 100)]));
-    view = { dark, shown, curves, drawn, notNormed, result, lo, hi, full: [lo0, hi0], ref, peaks };
+    // For the scale showing weak and strong lines together. Ratios have a real zero of their own
+    const levels = new Map();
+    if (cfg.scale === 'weak') {
+      for (const s of shown) {
+        const l = Spectra.background(drawn.get(s.id));
+        levels.set(s.id, s.light ? l : { ...l, base: 0 });
+      }
+    }
+    const marked = !ref || !cfg.marks ? [] : levels.size ? Spectra.weakPeaks(drawn.get(ref.id), lo, hi, levels.get(ref.id)) : peaks.get(ref.id);
+    view = { levels, marked, dark, shown, curves, drawn, notNormed, result, lo, hi, full: [lo0, hi0], ref, peaks };
   }
 
   // --- Chart ---
@@ -288,7 +298,9 @@
     return { list: out, digits: Math.max(0, -Math.floor(Math.log10(step) + 1e-9)) };
   }
 
-  // series: [{ curve, color }], opt: { lo, hi, log, unit, labels: [{ x, text }], zero }
+  // series: [{ curve, color, base }], opt: { lo, hi, log, soft, unit, labels: [{ x, text }], zero }
+  // soft (noise, gain): arcsinh scale of the height above each curve's own base. Around the base it is
+  // even, higher up logarithmic; gain 100 bends it just above the noise, 0 leaves it almost linear
   function drawChart(canvas, series, opt) {
     const { width: W, height: H } = canvas.getBoundingClientRect();
     if (!(W > 0 && H > 0)) return;
@@ -307,9 +319,9 @@
     let min = Infinity;
     let max = -Infinity;
     let minPos = Infinity;
-    for (const { curve: c } of series) {
+    for (const { curve: c, base = 0 } of series) {
       for (let i = Spectra.lowerBound(c.x, lo); i < c.x.length && c.x[i] <= hi; i++) {
-        const v = c.y[i];
+        const v = opt.soft ? c.y[i] - base : c.y[i];
         if (!Number.isFinite(v)) continue;
         if (v < min) min = v;
         if (v > max) max = v;
@@ -317,9 +329,18 @@
       }
     }
     const log = opt.log && max > 0;
+    const soft = !!opt.soft && max > 0;
+    let bend = 1;
     const empty = !(max >= min);
     if (empty) { min = 0; max = 1; }
-    if (log) {
+    if (soft) {
+      const least = Math.min(3 * opt.soft.noise, max);
+      bend = least * (max / least) ** (1 - opt.soft.gain / 100);
+      // Room for the noise under the base, but not for a deep dip
+      min = Math.max(min, -10 * least);
+      if (min > 0) min = 0;
+      max = Math.sinh(Math.asinh(max / bend) * 1.04) * bend;
+    } else if (log) {
       min = Math.max(minPos, max / 1e5);
       if (!(max > min)) min = max / 10;
     } else {
@@ -330,8 +351,10 @@
       if (min < 0) min -= room;
     }
     const X = (nm) => PAD.l + ((nm - lo) / (hi - lo)) * pw;
-    const Y = log
-      ? (v) => PAD.t + ph * (1 - Math.log(Math.max(v, min) / min) / Math.log(max / min))
+    const u = (v) => Math.asinh(v / bend);
+    const Y = soft
+      ? (v, base = 0) => PAD.t + ph * (1 - (Math.max(u(v - base), u(min)) - u(min)) / (u(max) - u(min)))
+      : log ? (v) => PAD.t + ph * (1 - Math.log(Math.max(v, min) / min) / Math.log(max / min))
       : (v) => PAD.t + ph * (1 - (v - min) / (max - min));
 
     ctx.font = '11px "JetBrains Mono", monospace';
@@ -346,7 +369,19 @@
     ctx.fillStyle = '#94a3b8';
     ctx.textAlign = 'right';
     let yt = [];
-    if (log) {
+    if (soft) {
+      // From the strongest down to the noise, as long as the labels do not touch
+      yt.push([0, '0']);
+      let last = -Infinity;
+      for (let e = Math.floor(Math.log10(max)); 10 ** e >= bend / 3; e--) {
+        for (const k of bend > max / 30 ? [5, 2, 1] : [1]) {
+          const v = k * 10 ** e;
+          if (v > max || Y(v) - last < 16 || Y(0) - Y(v) < 16) continue;
+          yt.push([v, `+${fmt(v)}`]);
+          last = Y(v);
+        }
+      }
+    } else if (log) {
       for (let e = Math.floor(Math.log10(min)); e <= Math.log10(max); e++) {
         for (const k of max / min < 50 ? [1, 2, 5] : [1]) if (k * 10 ** e >= min && k * 10 ** e <= max) yt.push([k * 10 ** e, fmt(k * 10 ** e)]);
       }
@@ -378,10 +413,10 @@
     ctx.clip();
     ctx.lineWidth = 1.6;
     ctx.lineJoin = 'round';
-    for (const { curve, color } of series) {
+    for (const { curve, color, base } of series) {
       ctx.strokeStyle = color;
       ctx.beginPath();
-      trace(ctx, curve, lo, hi, X, Y, pw * dpr);
+      trace(ctx, curve, lo, hi, X, (y) => Y(y, base), pw * dpr);
       ctx.stroke();
     }
     ctx.restore();
@@ -443,9 +478,10 @@
 
   function drawCharts() {
     const v = view;
-    const strongest = v.ref && cfg.marks ? [...v.peaks.get(v.ref.id)].sort((p, q) => q.height - p.height).slice(0, 30) : [];
-    drawChart($('spCanvas'), v.shown.map((s) => ({ curve: v.drawn.get(s.id), color: s.color })), {
-      lo: v.lo, hi: v.hi, log: cfg.log, zero: true,
+    const strongest = [...v.marked].sort((p, q) => q.height - p.height).slice(0, 60);
+    const soft = v.levels.size ? { noise: Math.min(...[...v.levels.values()].map((l) => l.noise)), gain: cfg.gain } : null;
+    drawChart($('spCanvas'), v.shown.map((s) => ({ curve: v.drawn.get(s.id), color: s.color, base: v.levels.get(s.id)?.base })), {
+      lo: v.lo, hi: v.hi, log: cfg.scale === 'log', soft, unit: soft && 'nad tłem', zero: true,
       labels: strongest.map((p) => ({ x: p.x, text: p.x.toFixed(p.fwhm < 2 ? 2 : 1) })),
     });
     const r = v.result;
@@ -535,7 +571,10 @@
     put('spTol', cfg.tol);
     put('spFrom', Number(v.lo.toFixed(2)));
     put('spTo', Number(v.hi.toFixed(2)));
-    $('spLog').checked = cfg.log;
+    put('spScale', cfg.scale);
+    $('spGain').value = cfg.gain;
+    $('spGainWrap').classList.toggle('hidden', cfg.scale !== 'weak');
+    $('spScaleNote').classList.toggle('hidden', cfg.scale !== 'weak');
     $('spMarks').checked = cfg.marks;
     $('spDarkConst').disabled = !!v.dark;
     $('spDarkConst').style.opacity = v.dark ? 0.4 : 1;
@@ -737,7 +776,7 @@
       for (const r of list) {
         if (!Number.isFinite(r.v)) continue;
         ctx.beginPath();
-        ctx.arc(X(p.nm), Y(r.v), 4, 0, 7);
+        ctx.arc(X(p.nm), Y(r.v, r.base), 4, 0, 7);
         ctx.fillStyle = r.color;
         ctx.fill();
         ctx.strokeStyle = '#070d1c';
@@ -746,7 +785,7 @@
       }
       const span = start ? ` (Δ ${Math.abs(p.nm - start.nm).toFixed(2)} nm)` : '';
       tip.innerHTML = `<div class="text-slate-400">${p.nm.toFixed(hi - lo < 50 ? 3 : 2)} nm${span}</div>`
-        + list.map((r) => `<div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${r.color}"></span><strong class="text-white">${fmt(r.v)}${r.unit}</strong> <span class="text-slate-400 truncate max-w-[12rem]">${esc(r.name)}</span></div>`).join('');
+        + list.map((r) => `<div class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full" style="background:${r.color}"></span><strong class="text-white">${fmt(r.v)}${r.unit}</strong>${r.base === undefined || !Number.isFinite(r.v) ? '' : ` <span class="text-sky-300">(${r.v < r.base ? '−' : '+'}${fmt(Math.abs(r.v - r.base), 3)})</span>`} <span class="text-slate-400 truncate max-w-[12rem]">${esc(r.name)}</span></div>`).join('');
       tip.classList.remove('hidden');
       const w = tip.offsetWidth;
       tip.style.left = `${p.px + 14 + w > W ? Math.max(0, p.px - 14 - w) : p.px + 14}px`;
@@ -831,7 +870,9 @@
       refresh();
     });
     $('spSwap').addEventListener('click', () => { [cfg.a, cfg.b] = [cfg.b, cfg.a]; refresh(); });
-    $('spLog').addEventListener('change', (e) => { cfg.log = e.target.checked; refresh(); });
+    choice('spScale', 'scale');
+    $('spGain').addEventListener('input', (e) => { cfg.gain = Number(e.target.value); drawCharts(); });
+    $('spGain').addEventListener('change', saveCfg);
     $('spMarks').addEventListener('change', (e) => { cfg.marks = e.target.checked; refresh(); });
     const range = () => {
       const [a, b] = [Number($('spFrom').value), Number($('spTo').value)];
@@ -855,7 +896,7 @@
       refresh();
     });
     const pair = () => [view.result].filter((r) => r?.curve).map((r) => ({ curve: r.curve, color: RESULT_COLOR, name: r.name, unit: r.unit && ` ${r.unit}` }));
-    bindChart($('spCanvas'), $('spTip'), () => view.shown.map((s) => ({ curve: view.drawn.get(s.id), color: s.color, name: s.name, unit: cfg.norm === 'none' && s.unit ? ` ${s.unit}` : '' })));
+    bindChart($('spCanvas'), $('spTip'), () => view.shown.map((s) => ({ curve: view.drawn.get(s.id), base: view.levels.get(s.id)?.base, color: s.color, name: s.name, unit: cfg.norm === 'none' && s.unit ? ` ${s.unit}` : '' })));
     bindChart($('spResultCanvas'), $('spResultTip'), pair);
     window.addEventListener('resize', () => { if (!main.classList.contains('hidden') && view) drawCharts(); });
   }

@@ -216,6 +216,49 @@ const Spectra = (() => {
     return at < 0 ? null : { x: s.x[at], y: s.y[at] };
   }
 
+  // --- Background level, for showing weak and strong lines together ---
+
+  const median = (list) => Float64Array.from(list).sort()[list.length >> 1];
+
+  // { base, noise }: the level the spectrum stands on (a camera gives counts also without light) and
+  // its scatter. Taken from medians of short pieces, so lines do not raise it. A spectrum whose
+  // pieces differ a lot has a continuum: there its lowest pieces are the level
+  function background(s) {
+    const ys = s.y.filter(Number.isFinite);
+    const n = ys.length;
+    if (n < 2) return { base: 0, noise: 1 };
+    let max = -Infinity;
+    for (const v of ys) if (v > max) max = v;
+    const size = Math.max(1, Math.ceil(n / 200));
+    const pieces = [];
+    for (let i = 0; i < n; i += size) pieces.push(median(ys.subarray(i, i + size)));
+    pieces.sort((p, q) => p - q);
+    const low = pieces[Math.floor(0.02 * (pieces.length - 1))];
+    const mid = pieces[pieces.length >> 1];
+    // Neighbouring samples of a joined scan are not independent, hence the distance
+    const lag = Math.min(8, n - 1);
+    const steps = [];
+    for (let i = lag; i < n; i++) steps.push(Math.abs(ys[i] - ys[i - lag]));
+    let noise = median(steps) / 0.954;
+    const flat = mid - low <= 0.005 * (max - low);
+    if (flat) noise = Math.hypot(noise, 1.48 * median(pieces.map((v) => Math.abs(v - mid))));
+    return { base: flat ? mid : low, noise: Math.max(noise, Math.abs(max - low) * 1e-6) || 1 };
+  }
+
+  // Lines standing out of the noise, also those thousands of times weaker than the strongest one.
+  // Heights are on the arcsinh scale: even near the background, logarithmic above it
+  function weakPeaks(s, lo, hi, { base, noise }) {
+    const c = { x: s.x, y: s.y.map((v) => Math.asinh((v - base) / (3 * noise))) };
+    let min = Infinity;
+    let max = -Infinity;
+    for (let i = lowerBound(c.x, lo); i < c.x.length && c.x[i] <= hi; i++) {
+      if (c.y[i] < min) min = c.y[i];
+      if (c.y[i] > max) max = c.y[i];
+    }
+    const need = Math.asinh(8 / 3); // 8 times the noise
+    return max - min > need ? peaks(c, lo, hi, need / (max - min)) : [];
+  }
+
   // --- Two spectra ---
 
   const OPS = {
@@ -406,7 +449,7 @@ const Spectra = (() => {
 
   return {
     parseText, lowerBound, medianStep, valueAt, resample, makeGrid, shifted, minusDark, smooth, scaled, area, maxOf,
-    OPS, combine, halfEdges, peaks, BANDS, bandShares, centroid, shapeDifference,
+    OPS, combine, halfEdges, peaks, background, weakPeaks, BANDS, bandShares, centroid, shapeDifference,
   };
 })();
 if (typeof module !== 'undefined') module.exports = Spectra;
